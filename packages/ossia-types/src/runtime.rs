@@ -188,7 +188,7 @@ pub struct RuntimeEvent {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportArgs {
-    /// Selected enabled model service for recognition inputs.
+    /// Selected enabled model service for transcription inputs.
     #[serde(default)]
     #[ts(optional)]
     pub model_service: Option<String>,
@@ -206,7 +206,7 @@ pub struct ImportArgs {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConvertArgs {
-    /// Selected enabled model service for recognition inputs.
+    /// Selected enabled model service for transcription inputs.
     #[serde(default)]
     #[ts(optional)]
     pub model_service: Option<String>,

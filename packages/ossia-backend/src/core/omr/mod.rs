@@ -1,9 +1,10 @@
 mod client;
-mod config;
+pub(super) mod config;
 mod local;
-pub(super) mod services;
+pub(super) use super::model_services as services;
 
-pub(crate) use services::{fingerprint, list, select};
+#[cfg(test)]
+pub(crate) use services::{fingerprint, list, select, select_audio};
 
 use crate::Result;
 use ossia_engine::RunContext;

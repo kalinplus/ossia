@@ -408,6 +408,16 @@ export async function mockManagement(
       progress: 0,
       error: null,
     }));
+    const muscriptor = {
+      model: 'medium-int4',
+      installedModels: [] as string[],
+      supported: true,
+      enabled: false,
+      installed: false,
+      downloading: false,
+      progress: 0,
+      error: null as string | null,
+    };
     let callbackId = 0;
     const callbacks = new Map<number, (event: unknown) => void>();
     const eventHandlers = new Map<string, number>();
@@ -415,6 +425,8 @@ export async function mockManagement(
     let agentStateError = agentLoadError;
     let holdAgentState = false;
     let releaseAgentState: (() => void) | null = null;
+    let holdMuscriptorStatus = false;
+    let releaseMuscriptorStatus: (() => void) | null = null;
     const commands: string[] = [];
     const agentChanges: AgentsChange[] = [];
     const forgottenAgents: string[] = [];
@@ -443,6 +455,7 @@ export async function mockManagement(
         command: string,
         args?: {
           enabled?: boolean;
+          model?: string;
           language?: string;
           token?: string | null;
           event?: string;
@@ -509,6 +522,39 @@ export async function mockManagement(
             preferences.ossiaOmrUrl = args.change.url;
           }
           return { ...preferences };
+        }
+        if (command === 'management_muscriptor_status') {
+          const snapshot = { ...muscriptor, installedModels: [...muscriptor.installedModels] };
+          if (holdMuscriptorStatus) {
+            holdMuscriptorStatus = false;
+            await new Promise<void>((resolve) => {
+              releaseMuscriptorStatus = resolve;
+            });
+          }
+          return snapshot;
+        }
+        if (command === 'management_muscriptor_set_model') {
+          muscriptor.model = String(args?.model);
+          muscriptor.installed = muscriptor.installedModels.includes(muscriptor.model);
+          muscriptor.downloading = false;
+          muscriptor.progress = muscriptor.downloading ? 40 : 0;
+          return null;
+        }
+        if (command === 'management_muscriptor_set_enabled') {
+          muscriptor.enabled = Boolean(args?.enabled);
+          muscriptor.downloading = false;
+          muscriptor.progress = muscriptor.downloading ? 40 : 0;
+          return null;
+        }
+        if (command === 'management_muscriptor_reinstall') {
+          muscriptor.downloading = true;
+          muscriptor.progress = 40;
+          return null;
+        }
+        if (command === 'management_muscriptor_cancel_download') {
+          muscriptor.downloading = false;
+          muscriptor.progress = 0;
+          return null;
         }
         if (command === 'management_audiveris_languages_status')
           return audiverisLanguages.map((item) => ({ ...item }));
@@ -724,6 +770,9 @@ export async function mockManagement(
       holdAgentState?: () => void;
       releaseAgentState?: () => void;
       releaseAgentChange?: () => boolean;
+      holdMuscriptorStatus?: () => void;
+      muscriptorStatusHeld?: () => boolean;
+      releaseMuscriptorStatus?: () => boolean;
       __TAURI_EVENT_PLUGIN_INTERNALS__?: {
         unregisterListener: () => void;
       };
@@ -750,6 +799,16 @@ export async function mockManagement(
     };
     ownWindow.holdAgentState = () => {
       holdAgentState = true;
+    };
+    ownWindow.holdMuscriptorStatus = () => {
+      holdMuscriptorStatus = true;
+    };
+    ownWindow.muscriptorStatusHeld = () => releaseMuscriptorStatus !== null;
+    ownWindow.releaseMuscriptorStatus = () => {
+      const release = releaseMuscriptorStatus;
+      releaseMuscriptorStatus = null;
+      release?.();
+      return Boolean(release);
     };
     ownWindow.releaseAgentState = () => {
       releaseAgentState?.();

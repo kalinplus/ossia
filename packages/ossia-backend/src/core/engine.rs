@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Routes score conversion between the local engine and recognition services.
+/// Routes score conversion between the local engine and transcription services.
 ///
 /// Rendering, rasterization and audio generation always delegate to the local engine.
 pub(crate) struct RuntimeEngine {
@@ -47,16 +47,27 @@ impl RuntimeEngine {
             ));
         }
         let token = if report.status == ImportStatus::NeedsConfirmation {
-            Some(ContentHash::of(
-                &serde_json::to_vec(&(
+            let payload = if let Some(model) = &report.audio_model {
+                serde_json::to_vec(&(
+                    &report.input_hash,
+                    &self.build_id,
+                    &context.model_service,
+                    &report.source_hash,
+                    &report.losses,
+                    model,
+                ))
+            } else {
+                serde_json::to_vec(&(
                     &report.input_hash,
                     &self.build_id,
                     &context.model_service,
                     &report.source_hash,
                     &report.losses,
                 ))
-                .map_err(|error| invalid(format!("cannot encode import confirmation: {error}")))?,
-            ))
+            };
+            Some(ContentHash::of(&payload.map_err(|error| {
+                invalid(format!("cannot encode import confirmation: {error}"))
+            })?))
         } else {
             None
         };
@@ -145,7 +156,27 @@ impl EngineBackend for RuntimeEngine {
         confirmation: Option<&ContentHash>,
         context: &RunContext,
     ) -> Result<ImportReport> {
-        if format.is_omr() {
+        if format.is_audio() {
+            let output =
+                super::audio::transcribe(&self.home, input, format, confirmation, context)?;
+            let mut report = self
+                .engine
+                .convert(&output.bytes, output.format, None, context)?;
+            report.audio_original = Some(path_text(&output.original));
+            report.audio_source = Some(path_text(&output.retained));
+            report.audio_source_format = Some(output.format);
+            report.audio_model = Some(output.model);
+            let report = self.report(report, input, confirmation, Vec::new(), context)?;
+            if let Some(token) = &report.confirmation {
+                let cache = output
+                    .retained
+                    .parent()
+                    .ok_or_else(|| invalid("invalid audio cache path"))?;
+                std::fs::write(cache.join(format!("confirmation-{token}")), b"")
+                    .map_err(crate::storage)?;
+            }
+            Ok(report)
+        } else if format.is_omr() {
             crate::diagnostics::event("info", "omr.started", serde_json::json!({"format":format}));
             let started = std::time::Instant::now();
             let outcome = omr::transcribe(&self.home, format.try_into()?, input, context);

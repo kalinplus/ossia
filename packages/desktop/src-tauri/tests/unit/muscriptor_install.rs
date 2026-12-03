@@ -1,0 +1,281 @@
+use super::*;
+
+#[tokio::test]
+async fn cancellation_before_download_leaves_no_model() {
+    let home = tempfile::tempdir().unwrap();
+    let (_sender, receiver) = tokio::sync::watch::channel(true);
+    let result = install(
+        home.path(),
+        receiver,
+        Arc::new(Mutex::new(State::default())),
+        0,
+        MuscriptorVariant::MediumInt4,
+    )
+    .await;
+    assert!(result.is_err());
+    assert!(
+        !ossia_backend::muscriptor::model_dir(home.path(), MuscriptorVariant::MediumInt4).exists()
+    );
+}
+
+#[tokio::test]
+#[ignore = "downloads the pinned 213 MiB community model"]
+async fn downloads_and_checks_the_pinned_model() {
+    let home = tempfile::tempdir().unwrap();
+    let (_sender, receiver) = tokio::sync::watch::channel(false);
+    install(
+        home.path(),
+        receiver,
+        Arc::new(Mutex::new(State::default())),
+        0,
+        MuscriptorVariant::MediumInt4,
+    )
+    .await
+    .unwrap();
+    assert!(ossia_backend::muscriptor::installed(
+        home.path(),
+        MuscriptorVariant::MediumInt4
+    ));
+}
+
+#[tokio::test]
+async fn checksum_failure_does_not_install_partial_model() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let _ = stream.read(&mut request);
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest")
+            .unwrap();
+    });
+    let home = tempfile::tempdir().unwrap();
+    let (_sender, receiver) = tokio::sync::watch::channel(false);
+    let error = install_from(
+        home.path(),
+        receiver,
+        Arc::new(Mutex::new(State::default())),
+        0,
+        &format!("http://{address}"),
+        &[("model.onnx", 4, "wrong")],
+        MuscriptorVariant::MediumInt4,
+        |path: &Path| File::create(path),
+    )
+    .await
+    .unwrap_err();
+    server.join().unwrap();
+    assert!(error.message.contains("checksum"));
+    assert!(
+        !ossia_backend::muscriptor::model_dir(home.path(), MuscriptorVariant::MediumInt4).exists()
+    );
+    assert_eq!(
+        std::fs::read_dir(home.path().join("audio/muscriptor"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn cancellation_during_download_removes_staging_files() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let _ = stream.read(&mut request);
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\na")
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+    });
+    let home = tempfile::tempdir().unwrap();
+    let (sender, receiver) = tokio::sync::watch::channel(false);
+    let cancel = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let _ = sender.send(true);
+    });
+    let error = install_from(
+        home.path(),
+        receiver,
+        Arc::new(Mutex::new(State::default())),
+        0,
+        &format!("http://{address}"),
+        &[("model.onnx", 100, "unused")],
+        MuscriptorVariant::MediumInt4,
+        |path: &Path| File::create(path),
+    )
+    .await
+    .unwrap_err();
+    cancel.await.unwrap();
+    server.join().unwrap();
+    assert!(error.message.contains("cancelled"));
+    assert_eq!(
+        std::fs::read_dir(home.path().join("audio/muscriptor"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn model_variants_install_independently() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        for _ in 0..3 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 1024];
+            let _ = stream.read(&mut request);
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest")
+                .unwrap();
+        }
+    });
+    let home = tempfile::tempdir().unwrap();
+    for variant in ossia_backend::muscriptor::VARIANTS {
+        let (_sender, receiver) = tokio::sync::watch::channel(false);
+        install_from(
+            home.path(),
+            receiver,
+            Arc::new(Mutex::new(State::default())),
+            0,
+            &format!("http://{address}"),
+            &[(
+                "test.onnx",
+                4,
+                "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            )],
+            variant,
+            |path: &Path| File::create(path),
+        )
+        .await
+        .unwrap();
+    }
+    server.join().unwrap();
+    for variant in ossia_backend::muscriptor::VARIANTS {
+        assert_eq!(
+            std::fs::read(
+                ossia_backend::muscriptor::model_dir(home.path(), variant).join("test.onnx")
+            )
+            .unwrap(),
+            b"test"
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "downloads approximately 1 GiB of pinned community models"]
+async fn downloads_and_checks_additional_models() {
+    let home = tempfile::tempdir().unwrap();
+    for variant in [MuscriptorVariant::SmallFp32, MuscriptorVariant::MediumFp16] {
+        let (_sender, receiver) = tokio::sync::watch::channel(false);
+        install(
+            home.path(),
+            receiver,
+            Arc::new(Mutex::new(State::default())),
+            0,
+            variant,
+        )
+        .await
+        .unwrap();
+        assert!(ossia_backend::muscriptor::installed(home.path(), variant));
+    }
+}
+
+#[tokio::test]
+async fn interrupted_download_preserves_existing_model() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let _ = stream.read(&mut request);
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\nshort")
+            .unwrap();
+    });
+    let home = tempfile::tempdir().unwrap();
+    let variant = MuscriptorVariant::SmallFp32;
+    let installed = ossia_backend::muscriptor::model_dir(home.path(), variant);
+    std::fs::create_dir_all(&installed).unwrap();
+    std::fs::write(installed.join("existing"), b"keep").unwrap();
+    let (_sender, receiver) = tokio::sync::watch::channel(false);
+    assert!(install_from(
+        home.path(),
+        receiver,
+        Arc::new(Mutex::new(State::default())),
+        0,
+        &format!("http://{address}"),
+        &[("model.onnx", 100, "unused")],
+        variant,
+        |path: &Path| File::create(path)
+    )
+    .await
+    .is_err());
+    server.join().unwrap();
+    assert_eq!(std::fs::read(installed.join("existing")).unwrap(), b"keep");
+    assert_eq!(
+        std::fs::read_dir(home.path().join("audio/muscriptor"))
+            .unwrap()
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn disk_full_preserves_existing_model_and_cleans_staging() {
+    use std::io::{Read, Write};
+    struct FullDisk;
+    impl Write for FullDisk {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from_raw_os_error(28))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let _ = stream.read(&mut request);
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest")
+            .unwrap();
+    });
+    let home = tempfile::tempdir().unwrap();
+    let variant = MuscriptorVariant::MediumFp16;
+    let installed = ossia_backend::muscriptor::model_dir(home.path(), variant);
+    std::fs::create_dir_all(&installed).unwrap();
+    std::fs::write(installed.join("existing"), b"keep").unwrap();
+    let (_sender, receiver) = tokio::sync::watch::channel(false);
+    let error = install_from(
+        home.path(),
+        receiver,
+        Arc::new(Mutex::new(State::default())),
+        0,
+        &format!("http://{address}"),
+        &[("model.onnx", 4, "unused")],
+        variant,
+        |_| Ok(FullDisk),
+    )
+    .await
+    .unwrap_err();
+    server.join().unwrap();
+    assert_eq!(error.code, ErrorCode::StorageError);
+    assert!(error.message.contains("space") || error.message.contains("28"));
+    assert_eq!(std::fs::read(installed.join("existing")).unwrap(), b"keep");
+    assert_eq!(
+        std::fs::read_dir(home.path().join("audio/muscriptor"))
+            .unwrap()
+            .count(),
+        1
+    );
+}

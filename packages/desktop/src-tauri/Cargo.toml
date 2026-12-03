@@ -45,6 +45,9 @@ sha2 = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 tempfile.workspace = true
 
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+ossia-transcription = { path = "../../ossia-transcription", features = ["muscriptor"] }
+
 [target.'cfg(windows)'.dependencies]
 dunce = "1"
 

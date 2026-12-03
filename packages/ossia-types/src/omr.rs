@@ -144,7 +144,7 @@ pub enum AudiverisLanguage {
 #[serde(rename_all = "camelCase")]
 pub struct AudiverisLanguageStatus {
     pub language: AudiverisLanguage,
-    /// User-selected language, independently of download or recognition availability.
+    /// User-selected language, independently of download or OCR availability.
     pub enabled: bool,
     /// The managed data file exists and has the size of a supported release.
     pub installed: bool,
@@ -157,6 +157,51 @@ pub struct AudiverisLanguageStatus {
     /// The language download is in progress.
     pub downloading: bool,
     /// Downloaded data bytes as an integer percentage.
+    pub progress: u8,
+    pub error: Option<String>,
+}
+
+/// Supported local MuScriptor model exports.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    Serialize,
+    Deserialize,
+    schemars::JsonSchema,
+    ts_rs::TS,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum MuscriptorVariant {
+    SmallFp32,
+    #[default]
+    MediumInt4,
+    MediumFp16,
+}
+
+impl MuscriptorVariant {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::SmallFp32 => "small-fp32",
+            Self::MediumInt4 => "medium-int4",
+            Self::MediumFp16 => "medium-fp16",
+        }
+    }
+}
+
+/// State of the selected MuScriptor model.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MuscriptorInstallStatus {
+    pub model: MuscriptorVariant,
+    pub installed_models: Vec<MuscriptorVariant>,
+    pub supported: bool,
+    pub enabled: bool,
+    pub installed: bool,
+    pub downloading: bool,
     pub progress: u8,
     pub error: Option<String>,
 }

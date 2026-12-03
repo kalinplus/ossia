@@ -22,7 +22,7 @@ pub(super) fn transcribe(
             Err(_) => {
                 return Err(AppError::new(
                     ErrorCode::RuntimeUnavailable,
-                    "Local recognition worker is unavailable",
+                    "Local transcription worker is unavailable",
                 ))
             }
         }

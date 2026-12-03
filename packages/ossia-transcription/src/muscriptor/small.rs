@@ -1,0 +1,110 @@
+//! Inference for the unifolia small FP32 ONNX export.
+use super::{audio, midi, tokenizer};
+use anyhow::{anyhow, Result};
+use ort::{session::Session, value::Tensor};
+use std::{ffi::OsString, path::PathBuf};
+
+pub(super) fn run(args: &[OsString]) -> Result<()> {
+    if args.len() != 3 {
+        return Err(anyhow!(
+            "usage: small-fp32 MODEL_DIRECTORY INPUT.wav OUTPUT.mid"
+        ));
+    }
+    let model = PathBuf::from(&args[0]);
+    let samples = audio::read_wav(&PathBuf::from(&args[1]))?;
+    let env = ort::init()
+        .with_execution_providers([ort::ep::CPU::default().build()])
+        .build()?;
+    let mut conditioner = Session::builder(&env)?
+        .with_auto_device(ort::session::builder::AutoDevicePolicy::PreferCPU)
+        .map_err(|e| anyhow!("{e}"))?
+        .with_intra_threads(4)
+        .map_err(|e| anyhow!("{e}"))?
+        .commit_from_file(model.join("muscriptor-small-cond.onnx"))?;
+    let mut decoder = Session::builder(&env)?
+        .with_auto_device(ort::session::builder::AutoDevicePolicy::PreferCPU)
+        .map_err(|e| anyhow!("{e}"))?
+        .with_intra_threads(4)
+        .map_err(|e| anyhow!("{e}"))?
+        .commit_from_file(model.join("muscriptor-small-lm.onnx"))?;
+    let mut events = Vec::new();
+    let mut tokens = tokenizer::TokenDecoder::new(100);
+    let chunks = samples.len().div_ceil(80000);
+    for chunk in 0..chunks {
+        let mut input = vec![0f32; 80000];
+        let part = &samples[chunk * 80000..((chunk + 1) * 80000).min(samples.len())];
+        input[..part.len()].copy_from_slice(part);
+        let outputs = conditioner.run(ort::inputs![
+            "audio" => Tensor::from_array(([1usize, 80000], input))?,
+            "instrument" => Tensor::from_array(([1usize, 1], vec![1i64]))?,
+            "dataset" => Tensor::from_array(([1usize, 1], vec![1i64]))?
+        ])?;
+        let (shape, prefix) = outputs["prefix"].try_extract_tensor::<f32>()?;
+        let prefix_len = shape[1] as usize;
+        let condition = prefix.to_vec();
+        drop(outputs);
+        tokens.start_chunk(
+            chunk as f64 * 5.0,
+            (chunk + 1 < chunks).then_some((chunk + 1) as f64 * 5.0),
+            &mut events,
+        );
+        let prelude = if chunk > 0 {
+            tokens.tie_prelude()
+        } else {
+            Vec::new()
+        };
+        let mut token = 1393i64;
+        let mut past_len = 0usize;
+        let mut past_k = Vec::new();
+        let mut past_v = Vec::new();
+        let mut finished = false;
+        for step in 0..2000 {
+            let plen = if step == 0 { prefix_len } else { 0 };
+            let prefix = if step == 0 {
+                condition.clone()
+            } else {
+                Vec::new()
+            };
+            let outputs = decoder.run(ort::inputs![
+                "tokens" => Tensor::from_array(([1usize, 1], vec![token]))?,
+                "prefix" => Tensor::from_array(([1usize, plen, 768], prefix))?,
+                "past_k" => Tensor::from_array(([14usize, 1, past_len, 12, 64], past_k))?,
+                "past_v" => Tensor::from_array(([14usize, 1, past_len, 12, 64], past_v))?
+            ])?;
+            let (_, logits) = outputs["logits"].try_extract_tensor::<f32>()?;
+            token = prelude.get(step).copied().unwrap_or_else(|| {
+                logits
+                    .iter()
+                    .enumerate()
+                    .max_by(|a, b| a.1.total_cmp(b.1))
+                    .unwrap()
+                    .0 as i64
+            });
+            let (shape, keys) = outputs["present_k"].try_extract_tensor::<f32>()?;
+            past_len = shape[2] as usize;
+            past_k = keys.to_vec();
+            past_v = outputs["present_v"].try_extract_tensor::<f32>()?.1.to_vec();
+            if token == i64::from(tokenizer::EOS_ID) {
+                finished = true;
+                break;
+            }
+            tokens.push(token as u32, &mut events);
+        }
+        if !finished {
+            return Err(anyhow!("model exceeded token limit in chunk {}", chunk + 1));
+        }
+    }
+    tokens.finish(&mut events);
+    let duration = samples.len() as f64 / 16000.0;
+    let mut notes = tokenizer::events_to_notes(&events);
+    notes.retain(|note| note.onset < duration);
+    for note in &mut notes {
+        note.offset = note.offset.min(duration);
+    }
+    notes.retain(|note| note.offset > note.onset);
+    if notes.is_empty() {
+        return Err(anyhow!("MuScriptor found no notes in this audio"));
+    }
+    std::fs::write(PathBuf::from(&args[2]), midi::notes_to_midi_bytes(&notes))?;
+    Ok(())
+}

@@ -1,0 +1,281 @@
+use crate::{AppError, ErrorCode, Result};
+use ossia_engine::RunContext;
+use ossia_types::{ContentHash, MuscriptorVariant};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::Mutex,
+    time::Duration,
+};
+
+static WORKER: Mutex<()> = Mutex::new(());
+
+pub(super) fn confirmed_variant(
+    home: &Path,
+    input: &[u8],
+    confirmation: &ContentHash,
+) -> Option<MuscriptorVariant> {
+    let root = home.join("imports/audio/muscriptor");
+    let hash = ContentHash::of(input);
+    crate::muscriptor::VARIANTS.into_iter().find(|&variant| {
+        let model = crate::muscriptor::model(variant);
+        root.join(format!(
+            "{hash}-{}-{}",
+            model.revision,
+            crate::muscriptor::ADAPTER_VERSION
+        ))
+        .join(format!("confirmation-{confirmation}"))
+        .is_file()
+    })
+}
+
+pub(super) fn transcribe(
+    home: &Path,
+    input: &[u8],
+    confirmation: Option<&ContentHash>,
+    context: &RunContext,
+) -> Result<(Vec<u8>, PathBuf, PathBuf, MuscriptorVariant)> {
+    let preferences = crate::preferences::load(home)?;
+    let selected = preferences.muscriptor_model;
+    if context.model_service_config.as_ref()
+        != Some(&super::super::model_services::muscriptor_fingerprint(
+            selected,
+        ))
+    {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "MuScriptor model changed; submit the operation again",
+        ));
+    }
+    let root = home.join("imports/audio/muscriptor");
+    let hash = ContentHash::of(input);
+    let variant = if let Some(confirmation) = confirmation {
+        confirmed_variant(home, input, confirmation).ok_or_else(|| {
+            AppError::new(
+                ErrorCode::Conflict,
+                "Audio confirmation result is unavailable; convert again",
+            )
+        })?
+    } else {
+        selected
+    };
+    let model = crate::muscriptor::model(variant);
+    if !preferences.muscriptor_enabled
+        || (confirmation.is_none() && !crate::muscriptor::installed(home, variant))
+    {
+        return Err(AppError::new(
+            ErrorCode::RuntimeUnavailable,
+            "MuScriptor is not enabled and installed",
+        ));
+    }
+    let _guard = loop {
+        context.check()?;
+        match WORKER.try_lock() {
+            Ok(guard) => break guard,
+            Err(std::sync::TryLockError::WouldBlock) => {
+                std::thread::sleep(Duration::from_millis(50))
+            }
+            Err(_) => {
+                return Err(AppError::new(
+                    ErrorCode::RuntimeUnavailable,
+                    "Audio worker is unavailable",
+                ))
+            }
+        }
+    };
+    fs::create_dir_all(&root).map_err(crate::storage)?;
+    let source = root.join(format!("{hash}.wav"));
+    let cache = root.join(format!(
+        "{hash}-{}-{}",
+        model.revision,
+        crate::muscriptor::ADAPTER_VERSION
+    ));
+    let retained = cache.join("output.mid");
+    if !source.exists() {
+        atomic_write(&source, input)?;
+    }
+    if fs::metadata(&source).map_err(crate::storage)?.len() != input.len() as u64
+        || ContentHash::of(&fs::read(&source).map_err(crate::storage)?) != hash
+    {
+        discard_corrupt(&root, &source)?;
+        return Err(crate::storage(
+            "Retained audio was damaged; retry to transcribe again",
+        ));
+    }
+    let digest = cache.join("output.sha256");
+    if retained.exists() {
+        if fs::metadata(&retained).map_err(crate::storage)?.len() > 32 * 1024 * 1024 {
+            discard_corrupt(&root, &cache)?;
+            return Err(crate::storage(
+                "Retained audio MIDI exceeds the size limit; retry to transcribe again",
+            ));
+        }
+        let midi = fs::read(&retained).map_err(crate::storage)?;
+        let expected = fs::read_to_string(&digest).unwrap_or_default();
+        if expected != ContentHash::of(&midi).as_str() || ossia_score::parse_midi(&midi).is_err() {
+            discard_corrupt(&root, &cache)?;
+            return Err(crate::storage(
+                "Retained audio MIDI was damaged; retry to transcribe again",
+            ));
+        }
+        return Ok((midi, retained, source, variant));
+    }
+    if cache.exists() {
+        discard_corrupt(&root, &cache)?;
+        return Err(crate::storage(
+            "Retained audio MIDI was incomplete; retry to transcribe again",
+        ));
+    }
+    if confirmation.is_some() {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "Audio confirmation result is unavailable; convert again",
+        ));
+    }
+    verify_model(home, variant, context)?;
+    let job = tempfile::Builder::new()
+        .prefix(".audio-")
+        .tempdir_in(&root)
+        .map_err(crate::storage)?;
+    let output = job.path().join("output.mid");
+    let log_path = job.path().join("worker.log");
+    let log = fs::File::create(&log_path).map_err(crate::storage)?;
+    let executable = std::env::current_exe().map_err(crate::storage)?;
+    let mut command = Command::new(executable);
+    command.arg("__audio_worker").arg("muscriptor");
+    if let Some(worker) = model.worker {
+        command.arg(worker);
+    }
+    command
+        .arg(crate::muscriptor::model_dir(home, variant))
+        .arg(&source)
+        .arg(&output)
+        .stdin(Stdio::null())
+        .stdout(log.try_clone().map_err(crate::storage)?)
+        .stderr(log);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    let mut child = command.spawn().map_err(|error| {
+        AppError::new(
+            ErrorCode::RuntimeUnavailable,
+            format!("Cannot start MuScriptor worker: {error}"),
+        )
+    })?;
+    let status = loop {
+        if let Err(error) = context.check() {
+            terminate(&mut child);
+            return Err(error);
+        }
+        if fs::metadata(&log_path).is_ok_and(|m| m.len() > 1024 * 1024) {
+            terminate(&mut child);
+            return Err(AppError::new(
+                ErrorCode::CompileFailed,
+                "MuScriptor worker log exceeded its limit",
+            ));
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {}
+            Err(error) => {
+                terminate(&mut child);
+                return Err(crate::storage(error));
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    if !status.success() {
+        let log = fs::read_to_string(&log_path).unwrap_or_default();
+        return Err(AppError::new(
+            ErrorCode::CompileFailed,
+            format!("MuScriptor worker failed: {}", log.trim()),
+        ));
+    }
+    if fs::metadata(&output).map_err(crate::storage)?.len() > 32 * 1024 * 1024 {
+        return Err(crate::invalid("MuScriptor MIDI output is too large"));
+    }
+    let midi = fs::read(&output).map_err(crate::storage)?;
+    ossia_score::parse_midi(&midi)?;
+    fs::write(
+        job.path().join("output.sha256"),
+        ContentHash::of(&midi).as_str(),
+    )
+    .map_err(crate::storage)?;
+    fs::remove_file(&log_path).map_err(crate::storage)?;
+    fs::rename(job.path(), &cache).map_err(crate::storage)?;
+    Ok((midi, retained, source, variant))
+}
+
+fn discard_corrupt(root: &Path, path: &Path) -> Result<()> {
+    let cleanup = tempfile::Builder::new()
+        .prefix(".invalid-")
+        .tempdir_in(root)
+        .map_err(crate::storage)?;
+    fs::rename(path, cleanup.path().join("item")).map_err(crate::storage)?;
+    Ok(())
+}
+
+fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let mut file = tempfile::NamedTempFile::new_in(
+        path.parent()
+            .ok_or_else(|| crate::invalid("invalid audio path"))?,
+    )
+    .map_err(crate::storage)?;
+    file.write_all(bytes).map_err(crate::storage)?;
+    match file.persist_noclobber(path) {
+        Ok(_) => Ok(()),
+        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(crate::storage(error.error)),
+    }
+}
+
+fn terminate(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    unsafe {
+        // The worker was started as its own process-group leader.
+        libc::kill(-(child.id() as i32), libc::SIGKILL);
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn verify_model(home: &Path, variant: MuscriptorVariant, context: &RunContext) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    for (name, size, expected) in crate::muscriptor::model(variant).files {
+        let mut file = fs::File::open(crate::muscriptor::model_dir(home, variant).join(name))
+            .map_err(crate::storage)?;
+        let mut hash = Sha256::new();
+        let mut total = 0u64;
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            context.check()?;
+            let count = file.read(&mut buffer).map_err(crate::storage)?;
+            if count == 0 {
+                break;
+            }
+            total += count as u64;
+            if total > *size {
+                return Err(crate::storage("MuScriptor model size mismatch"));
+            }
+            hash.update(&buffer[..count]);
+        }
+        let actual: String = hash
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if total != *size || actual != *expected {
+            return Err(crate::storage("MuScriptor model checksum mismatch"));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../../../tests/unit/core/audio_muscriptor.rs"]
+mod tests;

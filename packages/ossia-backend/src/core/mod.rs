@@ -1,3 +1,5 @@
+mod audio;
+pub(super) mod model_services;
 use crate::*;
 use ossia_engine::{CompileOptions, RunContext};
 use ossia_library::{BeginEditRequest, CommitRequest, EngineBackend, Library};
@@ -91,6 +93,7 @@ pub(crate) fn input_format_from_path(path: &str) -> Option<InputFormat> {
         "musicxml" | "xml" => Some(InputFormat::MusicXml),
         "mxl" => Some(InputFormat::Mxl),
         "mid" | "midi" => Some(InputFormat::Midi),
+        "wav" => Some(InputFormat::Wav),
         "pdf" => Some(InputFormat::Pdf),
         "png" => Some(InputFormat::Png),
         "jpg" | "jpeg" => Some(InputFormat::Jpeg),
@@ -270,8 +273,8 @@ impl Runtime {
         self.emit_locked(&mut self.state(), kind, document, hash, payload);
     }
 
-    pub(crate) fn model_services(&self) -> Result<Vec<omr::services::ModelService>> {
-        omr::list(self.library.home())
+    pub(crate) fn model_services(&self) -> Result<Vec<model_services::ModelService>> {
+        model_services::list(self.library.home())
     }
 
     fn convert_candidate(

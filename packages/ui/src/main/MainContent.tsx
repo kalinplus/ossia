@@ -1,7 +1,17 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { ArrowUpCircle, Bot, Info, Library, ScanLine, Settings, Sparkles, X } from 'lucide-react';
+import {
+  ArrowUpCircle,
+  AudioLines,
+  Bot,
+  Info,
+  Library,
+  ScanLine,
+  Settings,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
@@ -30,6 +40,7 @@ import icon from './assets/ossia-icon.svg';
 import logo from './assets/ossia-logo.svg';
 import { AboutPage } from './components/AboutPage.tsx';
 import { AgentsPage } from './components/AgentsPage.tsx';
+import { AudioSettingsPage } from './components/AudioSettingsPage.tsx';
 import { MyScoresPage } from './components/MyScoresPage.tsx';
 import { OmrSettingsPage } from './components/OmrSettingsPage.tsx';
 import { ServiceDialog } from './components/ServiceDialog.tsx';
@@ -55,6 +66,7 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
     return saved === 'scores' ||
       saved === 'skills' ||
       saved === 'omr' ||
+      saved === 'audio' ||
       saved === 'general' ||
       saved === 'about'
       ? saved
@@ -551,6 +563,7 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
     scores: { group: t('libraryGroup'), title: t('myScores') },
     skills: { group: t('libraryGroup'), title: t('skills') },
     omr: { group: t('modelServices'), title: t('scoreTranscription') },
+    audio: { group: t('modelServices'), title: t('audioTranscription') },
     general: { group: t('settings'), title: t('general') },
     about: { group: t('settings'), title: t('about') },
   };
@@ -625,6 +638,12 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
               icon={<ScanLine />}
               label={t('scoreTranscription')}
               onClick={() => setPage('omr')}
+            />
+            <NavItem
+              active={page === 'audio'}
+              icon={<AudioLines />}
+              label={t('audioTranscription')}
+              onClick={() => setPage('audio')}
             />
           </div>
           <div className="nav-group">
@@ -756,6 +775,7 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
               }
             />
           )}
+          {page === 'audio' && <AudioSettingsPage native={native} notify={notify} />}
           {page === 'general' && (
             <SettingsPage
               native={native}

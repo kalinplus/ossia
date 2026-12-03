@@ -47,9 +47,28 @@ pub(crate) fn list(home: &Path) -> Result<Vec<ModelService>> {
             name: "Audiveris",
             location: "local",
             capabilities: vec![ModelCapability {
-                id: "score_recognition",
+                id: "score_transcription",
                 formats: vec!["pdf", "png", "jpeg", "tiff"],
                 languages: Some(languages(home, &preferences)),
+            }],
+            ready: installed,
+            status: if installed {
+                "installed"
+            } else {
+                "not-installed"
+            },
+        });
+    }
+    if preferences.muscriptor_enabled {
+        let installed = crate::muscriptor::installed(home, preferences.muscriptor_model);
+        services.push(ModelService {
+            id: "muscriptor",
+            name: "MuScriptor",
+            location: "local",
+            capabilities: vec![ModelCapability {
+                id: "audio_transcription",
+                formats: vec!["wav"],
+                languages: None,
             }],
             ready: installed,
             status: if installed {
@@ -64,13 +83,13 @@ pub(crate) fn list(home: &Path) -> Result<Vec<ModelService>> {
             OssiaOmrProvider::Ossia => ("ossia", "Ossia OMR"),
             OssiaOmrProvider::Custom => ("custom", "Custom OMR"),
         };
-        let configured = super::config::OssiaOmrConfig::from_preferences(&preferences).is_ok();
+        let configured = super::omr::config::OssiaOmrConfig::from_preferences(&preferences).is_ok();
         services.push(ModelService {
             id,
             name,
             location: "remote",
             capabilities: vec![ModelCapability {
-                id: "score_recognition",
+                id: "score_transcription",
                 formats: vec!["pdf", "png", "jpeg", "tiff"],
                 languages: None,
             }],
@@ -92,7 +111,7 @@ pub(crate) fn select(home: &Path, requested: Option<&str>) -> Result<String> {
             service
                 .capabilities
                 .iter()
-                .any(|capability| capability.id == "score_recognition")
+                .any(|capability| capability.id == "score_transcription")
         })
         .collect();
     match requested {
@@ -103,17 +122,17 @@ pub(crate) fn select(home: &Path, requested: Option<&str>) -> Result<String> {
             .ok_or_else(|| {
                 AppError::new(
                     ErrorCode::OmrConfigurationInvalid,
-                    format!("Model service '{id}' is not enabled for score recognition"),
+                    format!("Model service '{id}' is not enabled for score transcription"),
                 )
             }),
         None if services.is_empty() => Err(AppError::new(
             ErrorCode::OmrNotConfigured,
-            "No score recognition service is enabled",
+            "No score transcription service is enabled",
         )),
         None if services.len() == 1 => Ok(services[0].id.to_string()),
         None => Err(AppError {
             code: ErrorCode::OmrConfigurationInvalid,
-            message: "Choose a model service for score recognition".into(),
+            message: "Choose a model service for score transcription".into(),
             detail: Some(
                 serde_json::json!({"reason":"model-service-required", "services": services.iter().map(|s| s.id).collect::<Vec<_>>() }),
             ),
@@ -121,13 +140,98 @@ pub(crate) fn select(home: &Path, requested: Option<&str>) -> Result<String> {
     }
 }
 
+pub(crate) fn select_audio(
+    home: &Path,
+    requested: Option<&str>,
+    format: ossia_types::InputFormat,
+) -> Result<String> {
+    let format = match format {
+        ossia_types::InputFormat::Wav => "wav",
+        _ => return Err(crate::invalid("unsupported audio input format")),
+    };
+    select_audio_from(list(home)?, requested, format)
+}
+
+fn select_audio_from(
+    services: Vec<ModelService>,
+    requested: Option<&str>,
+    format: &str,
+) -> Result<String> {
+    let services: Vec<_> = services
+        .into_iter()
+        .filter(|service| {
+            service.capabilities.iter().any(|capability| {
+                capability.id == "audio_transcription" && capability.formats.contains(&format)
+            })
+        })
+        .collect();
+    let selected = match requested {
+        Some(id) => services
+            .iter()
+            .find(|service| service.id == id)
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::InvalidRequest,
+                    format!(
+                        "Model service '{id}' does not support this audio format or is not enabled"
+                    ),
+                )
+            })?,
+        None if services.is_empty() => {
+            return Err(AppError::new(
+                ErrorCode::RuntimeUnavailable,
+                "No audio transcription service is enabled for this format",
+            ))
+        }
+        None if services.len() == 1 => &services[0],
+        None => {
+            return Err(AppError {
+                code: ErrorCode::InvalidRequest,
+                message: "Choose a model service for audio transcription".into(),
+                detail: Some(
+                    serde_json::json!({"reason":"model-service-required", "services":services.iter().map(|s| s.id).collect::<Vec<_>>() }),
+                ),
+            })
+        }
+    };
+    if !selected.ready {
+        return Err(AppError::new(
+            ErrorCode::RuntimeUnavailable,
+            format!("Audio transcription service '{}' is not ready", selected.id),
+        ));
+    }
+    Ok(selected.id.to_string())
+}
+
 /// Bind queued remote operations to the address and key selected at submission.
 pub(crate) fn fingerprint(home: &Path, service: &str) -> Result<Option<ossia_types::ContentHash>> {
-    if service == "audiveris" {
+    if service == "muscriptor" {
+        let preferences = crate::preferences::load(home)?;
+        return Ok(Some(muscriptor_fingerprint(preferences.muscriptor_model)));
+    }
+    if list(home)?
+        .iter()
+        .any(|entry| entry.id == service && entry.location == "local")
+    {
         return Ok(None);
     }
     let preferences = crate::preferences::load(home)?;
     fingerprint_preferences(&preferences, service)
+}
+
+pub(super) fn muscriptor_fingerprint(
+    variant: ossia_types::MuscriptorVariant,
+) -> ossia_types::ContentHash {
+    let model = crate::muscriptor::model(variant);
+    ossia_types::ContentHash::of(
+        format!(
+            "{}:{}:{}",
+            model.repository,
+            model.revision,
+            crate::muscriptor::ADAPTER_VERSION
+        )
+        .as_bytes(),
+    )
 }
 
 pub(super) fn fingerprint_preferences(
@@ -145,3 +249,7 @@ pub(super) fn fingerprint_preferences(
     let bytes = serde_json::to_vec(&(service, url, token)).map_err(crate::storage)?;
     Ok(Some(ossia_types::ContentHash::of(&bytes)))
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/core/model_services.rs"]
+mod tests;

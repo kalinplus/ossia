@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{fmt, fmt::Write as _, str::FromStr};
 use uuid::Uuid;
 
-pub const PROTOCOL_VERSION: u32 = 15;
+pub const PROTOCOL_VERSION: u32 = 16;
 /// Version of interactive SVG metadata and derived render caches.
 pub const INTERACTION_VERSION: u32 = 12;
 pub const SCHEMA_VERSION: u32 = 4;
@@ -263,6 +263,7 @@ pub enum InputFormat {
     MusicXml,
     Mxl,
     Midi,
+    Wav,
     Pdf,
     Png,
     Jpeg,
@@ -274,12 +275,17 @@ impl InputFormat {
         matches!(self, Self::Pdf | Self::Png | Self::Jpeg | Self::Tiff)
     }
 
+    pub fn is_audio(self) -> bool {
+        self == Self::Wav
+    }
+
     pub fn original_name(self) -> &'static str {
         match self {
             Self::Ly => "input.ly",
             Self::MusicXml => "input.musicxml",
             Self::Mxl => "input.mxl",
             Self::Midi => "input.mid",
+            Self::Wav => "input.wav",
             Self::Pdf => "input.pdf",
             Self::Png => "input.png",
             Self::Jpeg => "input.jpg",
@@ -298,6 +304,19 @@ pub enum ImportStatus {
     Refused,
 }
 
+/// Model and runtime that produced an audio transcription.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioTranscriptionModel {
+    pub model: String,
+    /// Provider-specific model variant, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    pub revision: String,
+    pub runtime: String,
+    pub adapter_version: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportReport {
@@ -307,9 +326,21 @@ pub struct ImportReport {
     /// Model service used for this conversion, when applicable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_service: Option<String>,
-    /// Retained recognition MusicXML for this conversion, when applicable.
+    /// Retained transcription MusicXML for this conversion, when applicable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub omr_source: Option<String>,
+    /// Retained source audio for transcription, when applicable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_original: Option<String>,
+    /// Retained output from audio transcription, when applicable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_source: Option<String>,
+    /// Format of the retained audio transcription output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_source_format: Option<InputFormat>,
+    /// Model identity used to produce the audio transcription.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_model: Option<AudioTranscriptionModel>,
     /// Converted candidate source when readable; status controls publication.
     pub source: Option<String>,
     pub source_hash: Option<ContentHash>,

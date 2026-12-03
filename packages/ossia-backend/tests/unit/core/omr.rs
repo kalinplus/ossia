@@ -165,11 +165,11 @@ fn selects_enabled_services_without_implicit_remote_fallback() {
     assert!(select(home.path(), Some("custom")).is_err());
     let services = serde_json::to_string(&list(home.path()).unwrap()).unwrap();
     assert!(!services.contains("secret-value"));
-    assert!(services.contains("score_recognition"));
+    assert!(services.contains("score_transcription"));
 }
 
 #[test]
-fn distinct_recognition_results_are_retained_independently() {
+fn distinct_transcription_results_are_retained_independently() {
     let home = tempfile::tempdir().unwrap();
     let first = retain_musicxml(home.path(), b"pdf", b"<a/>", "audiveris").unwrap();
     let second = retain_musicxml(home.path(), b"pdf", b"<b/>", "ossia").unwrap();
@@ -183,7 +183,7 @@ fn distinct_recognition_results_are_retained_independently() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn local_recognition_executes_installed_tool_and_returns_warning_without_ocr() {
+fn local_transcription_executes_installed_tool_and_returns_warning_without_ocr() {
     use std::os::unix::fs::PermissionsExt;
     let home = tempfile::tempdir().unwrap();
     let executable = home
@@ -245,4 +245,37 @@ fn queued_remote_request_rejects_a_changed_endpoint() {
     .unwrap_err();
     assert_eq!(error.code, crate::ErrorCode::OmrConfigurationInvalid);
     assert!(error.message.contains("configuration changed"));
+}
+
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn audio_service_does_not_affect_score_service_selection() {
+    let home = tempfile::tempdir().unwrap();
+    let preferences = UiPreferences {
+        muscriptor_enabled: true,
+        audiveris_enabled: true,
+        ..UiPreferences::default()
+    };
+    crate::preferences::save(home.path(), &preferences).unwrap();
+    let variant = ossia_types::MuscriptorVariant::MediumInt4;
+    let model = crate::muscriptor::model_dir(home.path(), variant);
+    std::fs::create_dir_all(&model).unwrap();
+    for (name, size, _) in crate::muscriptor::model(variant).files {
+        std::fs::File::create(model.join(name))
+            .unwrap()
+            .set_len(*size)
+            .unwrap();
+    }
+    assert_eq!(super::select(home.path(), None).unwrap(), "audiveris");
+    assert_eq!(
+        super::select_audio(home.path(), None, ossia_types::InputFormat::Wav).unwrap(),
+        "muscriptor"
+    );
+    assert!(super::select_audio(
+        home.path(),
+        Some("audiveris"),
+        ossia_types::InputFormat::Wav
+    )
+    .is_err());
+    assert!(super::select(home.path(), Some("muscriptor")).is_err());
 }

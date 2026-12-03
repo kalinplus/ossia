@@ -4,6 +4,24 @@
 )]
 
 fn main() {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "__audio_worker")
+    {
+        let args: Vec<_> = std::env::args_os().skip(2).collect();
+        if args.first().and_then(|arg| arg.to_str()) != Some("muscriptor") {
+            eprintln!("Unknown audio transcription worker");
+            std::process::exit(1);
+        }
+        let result = ossia_transcription::muscriptor::run(&args[1..]);
+        if let Err(error) = result {
+            eprintln!("MuScriptor worker: {error:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let args = ossia_backend::cli::arguments();
     if let Ok(home) = ossia_backend::server::resolve_home(args.home.clone()) {
         let role = match args.command.as_ref() {

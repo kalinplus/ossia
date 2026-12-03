@@ -44,6 +44,10 @@ pub enum Command {
     Status,
     /// List enabled model services.
     ModelServices,
+    /// Inspect a page of notes from a MIDI file.
+    MidiNotes {
+        json: String,
+    },
     Stop,
     /// Print an Agent guide document and its materialized path.
     Guide {
@@ -401,6 +405,7 @@ pub async fn run(args: Args) -> Result<Option<serde_json::Value>> {
             let (method, args) = match command {
                 Command::Status => ("status", "{}".into()),
                 Command::ModelServices => ("model_services", "{}".into()),
+                Command::MidiNotes { json } => ("midi_notes", json),
                 Command::List { json } => ("list", json),
                 Command::SkillsList { json } => ("skills_list", json),
                 Command::SkillsRead { json } => ("skills_read", json),

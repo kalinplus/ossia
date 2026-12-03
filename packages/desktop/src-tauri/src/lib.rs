@@ -1,6 +1,7 @@
 #![cfg(feature = "gui")]
 mod audiveris_install;
 mod audiveris_languages;
+mod muscriptor_install;
 mod preferences;
 mod tray;
 mod update;
@@ -69,6 +70,7 @@ struct Management {
     update: Option<update::UpdateService>,
     audiveris_install: audiveris_install::AudiverisInstallManager,
     audiveris_languages: audiveris_languages::AudiverisLanguageManager,
+    muscriptor_install: muscriptor_install::Manager,
 }
 
 fn config(state: &tauri::State<'_, Management>) -> Result<server::Config> {
@@ -410,6 +412,8 @@ async fn management_preferences_change(
         github_token: previous.github_token.clone(),
         ossia_omr_provider: previous.ossia_omr_provider,
         audiveris_enabled: previous.audiveris_enabled,
+        muscriptor_enabled: previous.muscriptor_enabled,
+        muscriptor_model: previous.muscriptor_model,
         audiveris_languages: previous.audiveris_languages.clone(),
         ossia_omr_enabled: previous.ossia_omr_enabled,
         ossia_omr_url: previous.ossia_omr_url.clone(),
@@ -496,6 +500,81 @@ async fn management_preferences_change(
         }
     }
     preferences::snapshot(&app, &next)
+}
+
+#[tauri::command]
+async fn management_muscriptor_status(
+    state: tauri::State<'_, Management>,
+) -> Result<ossia_types::MuscriptorInstallStatus> {
+    state.muscriptor_install.status(&config(&state)?.home)
+}
+
+#[tauri::command]
+async fn management_muscriptor_set_enabled(
+    state: tauri::State<'_, Management>,
+    enabled: bool,
+) -> Result<()> {
+    let config = config(&state)?;
+    if enabled && !ossia_backend::muscriptor::supported() {
+        return Err(AppError::new(
+            ErrorCode::RuntimeUnavailable,
+            "MuScriptor is not supported on this platform",
+        ));
+    }
+    let _file_guard = ossia_backend::preferences::lock(&config.home)?;
+    let _guard = state
+        .preferences_lock
+        .lock()
+        .map_err(|_| storage("preferences lock is poisoned"))?;
+    let mut preferences = ossia_backend::preferences::load(&config.home)?;
+    preferences.muscriptor_enabled = enabled;
+    ossia_backend::preferences::save(&config.home, &preferences)?;
+    if !enabled {
+        state.muscriptor_install.cancel();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn management_muscriptor_set_model(
+    state: tauri::State<'_, Management>,
+    model: ossia_types::MuscriptorVariant,
+) -> Result<()> {
+    let home = config(&state)?.home;
+    let _file_guard = ossia_backend::preferences::lock(&home)?;
+    let _guard = state
+        .preferences_lock
+        .lock()
+        .map_err(|_| storage("preferences lock is poisoned"))?;
+    let mut preferences = ossia_backend::preferences::load(&home)?;
+    if preferences.muscriptor_model != model {
+        state.muscriptor_install.cancel();
+    }
+    preferences.muscriptor_model = model;
+    ossia_backend::preferences::save(&home, &preferences)?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn management_muscriptor_cancel_download(state: tauri::State<'_, Management>) -> Result<()> {
+    state.muscriptor_install.cancel();
+    Ok(())
+}
+
+#[tauri::command]
+async fn management_muscriptor_reinstall(state: tauri::State<'_, Management>) -> Result<()> {
+    let home = config(&state)?.home;
+    let preferences = ossia_backend::preferences::load(&home)?;
+    if !ossia_backend::muscriptor::supported() || !preferences.muscriptor_enabled {
+        return Err(AppError::new(
+            ErrorCode::RuntimeUnavailable,
+            "MuScriptor is not enabled or supported",
+        ));
+    }
+    state
+        .muscriptor_install
+        .reinstall(home, preferences.muscriptor_model);
+    Ok(())
 }
 
 #[tauri::command]
@@ -788,6 +867,7 @@ pub fn run(config: Result<server::Config>, show_main_window: bool) {
         update,
         audiveris_install: audiveris_install::AudiverisInstallManager::default(),
         audiveris_languages: audiveris_languages::AudiverisLanguageManager::default(),
+        muscriptor_install: muscriptor_install::Manager::default(),
     };
     if let (Ok(config), Ok(preferences)) = (&config, &initial_preferences) {
         if preferences.audiveris_enabled {
@@ -859,6 +939,11 @@ pub fn run(config: Result<server::Config>, show_main_window: bool) {
             management_preferences,
             management_preferences_change,
             management_ossia_omr_settings_set,
+            management_muscriptor_status,
+            management_muscriptor_set_enabled,
+            management_muscriptor_set_model,
+            management_muscriptor_cancel_download,
+            management_muscriptor_reinstall,
             management_audiveris_install_status,
             management_audiveris_set_enabled,
             management_audiveris_update,

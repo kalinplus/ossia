@@ -398,7 +398,11 @@ impl Engine {
                     }
                 }
             }
-            InputFormat::Pdf | InputFormat::Png | InputFormat::Jpeg | InputFormat::Tiff => {
+            InputFormat::Wav
+            | InputFormat::Pdf
+            | InputFormat::Png
+            | InputFormat::Jpeg
+            | InputFormat::Tiff => {
                 return Err(AppError::unsupported(
                     "PDF and image imports require the remote OMR engine backend",
                 ));
@@ -461,6 +465,10 @@ impl Engine {
             input_hash,
             engine_build_id: self.build_id().into(),
             omr_source: None,
+            audio_original: None,
+            audio_source: None,
+            audio_source_format: None,
+            audio_model: None,
             source: (!text.is_empty()).then_some(text),
             source_hash,
             lilypond_version,

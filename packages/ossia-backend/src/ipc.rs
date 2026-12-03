@@ -317,6 +317,11 @@ pub fn dispatch(runtime: &Runtime, method: &str, params: Value) -> Result<Value>
             let _: EmptyArgs = decode(params)?;
             value(runtime.model_services()?)
         }
+        "midi_notes" => {
+            let args: crate::midi_notes::MidiNotesArgs = decode(params)?;
+            let bytes = read_input_file(&args.path, "midi notes")?;
+            crate::midi_notes::inspect(&bytes, &args)
+        }
         "list" => value(runtime.agent_list(decode(params)?)?),
         "update_metadata" => value(runtime.update_metadata(decode(params)?)?),
         "context" => value(runtime.agent_context(decode::<ContextArgs>(params)?.document_id)?),

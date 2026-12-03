@@ -58,12 +58,16 @@ impl Runtime {
                     &task.context,
                 )?),
                 Work::Convert(args) => {
-                    if args.format.is_omr() {
+                    if args.format.is_omr() || args.format.is_audio() {
                         self.library.transition_job(
                             task.job.job_id,
                             JobState::Running,
                             JobState::Running,
-                            "omr",
+                            if args.format.is_audio() {
+                                "audio-transcription"
+                            } else {
+                                "omr"
+                            },
                             None,
                             None,
                         )?;
@@ -76,12 +80,16 @@ impl Runtime {
                     )?)
                 }
                 Work::Import(args) => {
-                    if args.format.is_omr() {
+                    if args.format.is_omr() || args.format.is_audio() {
                         self.library.transition_job(
                             task.job.job_id,
                             JobState::Running,
                             JobState::Running,
-                            "omr",
+                            if args.format.is_audio() {
+                                "audio-transcription"
+                            } else {
+                                "omr"
+                            },
                             None,
                             None,
                         )?;

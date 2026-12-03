@@ -90,6 +90,42 @@
   gap: 3px;
 }
 
+.settings-page .audio-model-row {
+  flex-wrap: wrap;
+}
+
+.audio-model-row > .setting-copy {
+  align-self: flex-start;
+}
+
+.audio-model-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  inline-size: 200px;
+  max-inline-size: 100%;
+}
+
+.audio-model-select {
+  display: flex;
+  inline-size: 200px;
+  max-inline-size: 100%;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.audio-model-select select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.audio-download-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .setting-note,
 .hint,
 .settings-note-block {

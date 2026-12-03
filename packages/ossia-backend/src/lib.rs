@@ -9,6 +9,8 @@ mod guide;
 pub mod http;
 pub mod ipc;
 pub mod mcp;
+mod midi_notes;
+pub mod muscriptor;
 pub mod ocr_data;
 pub mod preferences;
 mod runtime_spawn;

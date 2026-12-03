@@ -20,9 +20,13 @@ pub(super) use work::{Pending, Work};
 
 fn job_timeout(work: &Work) -> Duration {
     match work {
-        Work::Import(ImportWork { format, .. }) if format.is_omr() => Duration::from_secs(30 * 60),
+        Work::Import(ImportWork { format, .. }) if format.is_omr() || format.is_audio() => {
+            Duration::from_secs(30 * 60)
+        }
         Work::Import(_) => Duration::from_secs(8 * 60),
-        Work::Convert(args) if args.format.is_omr() => Duration::from_secs(30 * 60),
+        Work::Convert(args) if args.format.is_omr() || args.format.is_audio() => {
+            Duration::from_secs(30 * 60)
+        }
         Work::Convert(_) => Duration::from_secs(180),
         Work::Output(
             OutputArgs {
@@ -191,19 +195,25 @@ impl Runtime {
         if args.migrate_lilypond && format != InputFormat::Ly {
             return Err(invalid("migrateLilypond requires LilyPond input"));
         }
-        let model_service = if format.is_omr() {
-            Some(omr::select(
+        let model_service = if format.is_audio() {
+            Some(model_services::select_audio(
+                self.library.home(),
+                args.model_service.as_deref(),
+                format,
+            )?)
+        } else if format.is_omr() {
+            Some(model_services::select(
                 self.library.home(),
                 args.model_service.as_deref(),
             )?)
         } else {
             if args.model_service.is_some() {
-                return Err(invalid("modelService requires a recognition input"));
+                return Err(invalid("modelService requires a transcription input"));
             }
             None
         };
         let model_service_config = match model_service.as_deref() {
-            Some(service) => omr::fingerprint(self.library.home(), service)?,
+            Some(service) => model_services::fingerprint(self.library.home(), service)?,
             None => None,
         };
         let job = self.library.create_job("convert", None, None)?;
@@ -238,19 +248,43 @@ impl Runtime {
             .ok_or_else(|| {
                 invalid("import format is required when it cannot be inferred from the path")
             })?;
-        let model_service = if format.is_omr() {
-            Some(omr::select(
+        let model_service = if format.is_audio() {
+            let selected = model_services::select_audio(
+                self.library.home(),
+                args.model_service.as_deref(),
+                format,
+            );
+            match selected {
+                Ok(service) => Some(service),
+                Err(error)
+                    if error.code == ErrorCode::RuntimeUnavailable
+                        && format == InputFormat::Wav
+                        && args
+                            .model_service
+                            .as_deref()
+                            .is_none_or(|id| id == "muscriptor")
+                        && crate::preferences::load(self.library.home())?.muscriptor_enabled
+                        && args.confirmation.as_ref().is_some_and(|token| {
+                            super::audio::has_confirmation(self.library.home(), &bytes, token)
+                        }) =>
+                {
+                    Some("muscriptor".into())
+                }
+                Err(error) => return Err(error),
+            }
+        } else if format.is_omr() {
+            Some(model_services::select(
                 self.library.home(),
                 args.model_service.as_deref(),
             )?)
         } else {
             if args.model_service.is_some() {
-                return Err(invalid("modelService requires a recognition input"));
+                return Err(invalid("modelService requires a transcription input"));
             }
             None
         };
         let model_service_config = match model_service.as_deref() {
-            Some(service) => omr::fingerprint(self.library.home(), service)?,
+            Some(service) => model_services::fingerprint(self.library.home(), service)?,
             None => None,
         };
         let title = args

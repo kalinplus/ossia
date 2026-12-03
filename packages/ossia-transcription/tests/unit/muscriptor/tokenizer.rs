@@ -1,0 +1,227 @@
+use super::*;
+
+#[test]
+fn vocab_ranges() {
+    assert_eq!(decode_token(0), Some(Event::Pad));
+    assert_eq!(decode_token(EOS_ID), Some(Event::Eos));
+    assert_eq!(decode_token(2), Some(Event::Unk));
+    assert_eq!(decode_token(3), Some(Event::Shift(0)));
+    assert_eq!(
+        decode_token(3 + MAX_SHIFT_STEPS - 1),
+        Some(Event::Shift(1000))
+    );
+    assert_eq!(decode_token(1004), Some(Event::Pitch(0)));
+    assert_eq!(decode_token(1131), Some(Event::Pitch(127)));
+    assert_eq!(decode_token(1132), Some(Event::Velocity(0)));
+    assert_eq!(decode_token(1133), Some(Event::Velocity(1)));
+    assert_eq!(decode_token(1134), Some(Event::Tie));
+    assert_eq!(decode_token(1135), Some(Event::Program(0)));
+    assert_eq!(decode_token(1264), Some(Event::Program(129)));
+    assert_eq!(decode_token(1265), Some(Event::Drum(0)));
+    assert_eq!(decode_token(1392), Some(Event::Drum(127)));
+    assert_eq!(decode_token(VOCAB_SIZE as u32), None);
+}
+
+fn token(event: Event) -> u32 {
+    (0..VOCAB_SIZE as u32)
+        .find(|&t| decode_token(t) == Some(event))
+        .unwrap()
+}
+
+#[test]
+fn instrument_group_round_trip() {
+    for (name, _) in GROUP_NAMES.iter() {
+        let program = program_for_instrument(name).unwrap();
+        assert_eq!(instrument_for_program(program), *name, "{name}");
+    }
+    assert_eq!(instrument_for_program(DRUM_PROGRAM), "drums");
+    assert_eq!(program_for_instrument("program_97"), Some(97));
+    assert_eq!(instrument_class_ids(&["ACOUSTIC_PIANO"]), Ok(vec![0]));
+    assert_eq!(instrument_class_ids(&["timp"]), Ok(vec![14]));
+    assert!(instrument_class_ids(&["piano"]).is_err()); // ambiguous
+    assert!(instrument_class_ids(&["theremin"]).is_err());
+}
+
+/// A well-formed chunk: empty tie prologue, one note opened and closed.
+#[test]
+fn decode_simple_note() {
+    let mut decoder = TokenDecoder::new(100);
+    let mut out = Vec::new();
+    decoder.start_chunk(0.0, Some(5.0), &mut out);
+    for t in [
+        token(Event::Tie),
+        token(Event::Shift(50)),
+        token(Event::Program(0)),
+        token(Event::Velocity(1)),
+        token(Event::Pitch(60)),
+        token(Event::Shift(150)),
+        token(Event::Velocity(0)),
+        token(Event::Pitch(60)),
+    ] {
+        decoder.push(t, &mut out);
+    }
+    decoder.finish(&mut out);
+    assert_eq!(
+        out,
+        vec![
+            NoteEvent::Start(NoteStart {
+                pitch: 60,
+                start_time: 0.5,
+                index: 0,
+                instrument: "acoustic_piano".to_string(),
+            }),
+            NoteEvent::End {
+                end_time: 1.5,
+                start_index: 0,
+            },
+        ]
+    );
+}
+
+/// A note sustained through the tie prologue survives into the next
+/// chunk; one not in the tie set is closed at the boundary.
+#[test]
+fn decode_tie_prologue() {
+    let mut decoder = TokenDecoder::new(100);
+    let mut out = Vec::new();
+    decoder.start_chunk(0.0, Some(5.0), &mut out);
+    for t in [
+        token(Event::Tie),
+        token(Event::Program(0)),
+        token(Event::Velocity(1)),
+        token(Event::Pitch(60)),
+        token(Event::Pitch(64)),
+    ] {
+        decoder.push(t, &mut out);
+    }
+    assert_eq!(out.len(), 2); // both notes open
+    decoder.start_chunk(5.0, None, &mut out);
+    for t in [
+        token(Event::Program(0)),
+        token(Event::Pitch(60)), // only pitch 60 is tied over
+        token(Event::Tie),
+        token(Event::Shift(100)),
+        token(Event::Velocity(0)),
+        token(Event::Pitch(60)),
+    ] {
+        decoder.push(t, &mut out);
+    }
+    decoder.finish(&mut out);
+    assert_eq!(
+        &out[2..],
+        &[
+            // pitch 64 not tied: closed at the 5 s boundary.
+            NoteEvent::End {
+                end_time: 5.0,
+                start_index: 1,
+            },
+            NoteEvent::End {
+                end_time: 6.0,
+                start_index: 0,
+            },
+        ]
+    );
+}
+
+#[test]
+fn forced_prelude_preserves_unfinished_notes() {
+    let mut decoder = TokenDecoder::new(100);
+    let mut out = Vec::new();
+    decoder.start_chunk(0.0, Some(5.0), &mut out);
+    for event in [
+        Event::Tie,
+        Event::Program(0),
+        Event::Velocity(1),
+        Event::Pitch(60),
+    ] {
+        decoder.push(token(event), &mut out);
+    }
+    decoder.start_chunk(5.0, None, &mut out);
+    let prelude = decoder.tie_prelude();
+    assert_eq!(prelude, vec![1135, 1064, 1134]);
+    for t in prelude {
+        decoder.push(t as u32, &mut out);
+    }
+    for event in [Event::Shift(50), Event::Velocity(0), Event::Pitch(60)] {
+        decoder.push(token(event), &mut out);
+    }
+    assert_eq!(events_to_notes(&out)[0].offset, 5.5);
+}
+
+/// A chunk whose prologue never emits `tie` (first event is a shift) is
+/// malformed: all open notes close at the boundary, the rest is dropped.
+#[test]
+fn decode_malformed_chunk() {
+    let mut decoder = TokenDecoder::new(100);
+    let mut out = Vec::new();
+    decoder.start_chunk(0.0, Some(5.0), &mut out);
+    for t in [
+        token(Event::Tie),
+        token(Event::Program(40)),
+        token(Event::Velocity(1)),
+        token(Event::Pitch(70)),
+    ] {
+        decoder.push(t, &mut out);
+    }
+    decoder.start_chunk(5.0, None, &mut out);
+    decoder.push(token(Event::Shift(10)), &mut out);
+    // Note events after the malformed prologue are dropped.
+    for t in [
+        token(Event::Program(0)),
+        token(Event::Velocity(1)),
+        token(Event::Pitch(50)),
+    ] {
+        decoder.push(t, &mut out);
+    }
+    decoder.finish(&mut out);
+    assert_eq!(
+        out,
+        vec![
+            NoteEvent::Start(NoteStart {
+                pitch: 70,
+                start_time: 0.0,
+                index: 0,
+                instrument: "violin".to_string(),
+            }),
+            NoteEvent::End {
+                end_time: 5.0,
+                start_index: 0,
+            },
+        ]
+    );
+}
+
+/// Overlapping same-pitch notes are trimmed at the next onset and the
+/// minimum note duration is enforced.
+#[test]
+fn note_cleanup() {
+    let events = vec![
+        NoteEvent::Start(NoteStart {
+            pitch: 60,
+            start_time: 0.0,
+            index: 0,
+            instrument: "acoustic_piano".to_string(),
+        }),
+        NoteEvent::Start(NoteStart {
+            pitch: 60,
+            start_time: 1.0,
+            index: 1,
+            instrument: "acoustic_piano".to_string(),
+        }),
+        NoteEvent::End {
+            end_time: 2.0,
+            start_index: 0, // overlaps the second onset
+        },
+        NoteEvent::End {
+            end_time: 1.0, // zero length: extended to the minimum
+            start_index: 1,
+        },
+    ];
+    let notes = events_to_notes(&events);
+    assert_eq!(notes.len(), 2);
+    assert_eq!((notes[0].onset, notes[0].offset), (0.0, 1.0));
+    assert_eq!(
+        (notes[1].onset, notes[1].offset),
+        (1.0, 1.0 + MINIMUM_NOTE_DURATION_SEC)
+    );
+}

@@ -1,4 +1,4 @@
-//! Managed Audiveris versions shared by the desktop and recognition service.
+//! Managed Audiveris versions shared by the desktop and transcription service.
 use std::path::{Path, PathBuf};
 
 /// Compatible releases in preference order. Add a release here when upgrading.

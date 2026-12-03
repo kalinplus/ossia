@@ -5,7 +5,14 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+muscriptor = ["dep:anyhow", "dep:half", "dep:hound", "dep:ort"]
+
 [dependencies]
+anyhow = { version = "1", optional = true }
+hound = { version = "3", optional = true }
+half = { version = "2", optional = true }
+ort = { version = "=2.0.0-rc.15", features = ["ndarray", "half"], optional = true }
 ossia-types = { path = "../ossia-types" }
 serde_json.workspace = true
 quick-xml.workspace = true

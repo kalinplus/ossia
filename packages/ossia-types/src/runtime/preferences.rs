@@ -99,6 +99,12 @@ pub struct UiPreferences {
     /// User intent to enable local Audiveris; this does not indicate service availability.
     #[serde(default)]
     pub audiveris_enabled: bool,
+    /// Whether local MuScriptor audio transcription is enabled.
+    #[serde(default)]
+    pub muscriptor_enabled: bool,
+    /// Selected MuScriptor model; existing installations default to medium INT4.
+    #[serde(default)]
+    pub muscriptor_model: crate::MuscriptorVariant,
     #[serde(default)]
     pub audiveris_languages: Vec<AudiverisLanguage>,
     /// None denotes preferences saved before the explicit OMR switch existed.
@@ -145,6 +151,8 @@ impl Default for UiPreferences {
             github_token: None,
             ossia_omr_provider: OssiaOmrProvider::Custom,
             audiveris_enabled: false,
+            muscriptor_enabled: false,
+            muscriptor_model: crate::MuscriptorVariant::default(),
             audiveris_languages: Vec::new(),
             ossia_omr_enabled: Some(false),
             ossia_omr_url: None,

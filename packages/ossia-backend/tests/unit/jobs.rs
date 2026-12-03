@@ -24,3 +24,70 @@ fn long_score_import_has_more_time_than_an_ordinary_check() {
         Duration::from_secs(30 * 60)
     );
 }
+
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn confirmed_audio_can_be_queued_after_switching_to_an_uninstalled_model() {
+    struct Engine;
+    impl ossia_library::EngineBackend for Engine {
+        fn build_id(&self) -> &str {
+            "audio-test"
+        }
+        fn convert(
+            &self,
+            _: &[u8],
+            _: InputFormat,
+            _: Option<&ContentHash>,
+            _: &RunContext,
+        ) -> Result<ImportReport> {
+            unreachable!()
+        }
+        fn compile(
+            &self,
+            _: &ossia_types::SourceSnapshot,
+            _: &CompileOptions,
+            _: &std::path::Path,
+            _: &RunContext,
+        ) -> Result<ossia_types::RenderManifest> {
+            unreachable!()
+        }
+    }
+    let home = tempfile::tempdir().unwrap();
+    let preferences = UiPreferences {
+        muscriptor_enabled: true,
+        muscriptor_model: ossia_types::MuscriptorVariant::MediumFp16,
+        ..UiPreferences::default()
+    };
+    crate::preferences::save(home.path(), &preferences).unwrap();
+    let input = b"audio";
+    let token = ContentHash::of(b"confirmed result");
+    let previous = crate::muscriptor::model(ossia_types::MuscriptorVariant::SmallFp32);
+    let cache = home.path().join("imports/audio/muscriptor").join(format!(
+        "{}-{}-{}",
+        ContentHash::of(input),
+        previous.revision,
+        crate::muscriptor::ADAPTER_VERSION
+    ));
+    std::fs::create_dir_all(&cache).unwrap();
+    std::fs::write(cache.join(format!("confirmation-{token}")), b"").unwrap();
+    let runtime = Runtime::new(
+        Library::open(home.path()).unwrap(),
+        std::sync::Arc::new(Engine),
+        "http://localhost:3211".into(),
+    );
+    let args = ossia_types::ImportArgs {
+        model_service: None,
+        title: None,
+        format: Some(InputFormat::Wav),
+        path: "/tmp/input.wav".into(),
+        confirmation: Some(token),
+        author: None,
+        expect: None,
+        reference: None,
+        wait_ms: Some(0),
+    };
+    assert_eq!(
+        runtime.import(args, input.to_vec()).unwrap().state,
+        ossia_types::JobState::Queued
+    );
+}

@@ -42,11 +42,52 @@
   },
   {
     "name": "ossia_model_services",
-    "description": "List enabled model services, their capabilities, location and configuration status. See the import guide for choosing a recognition service.",
+    "description": "List enabled model services, their capabilities, location and configuration status. See the import guide for choosing a transcription service.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "title": "EmptyArgs",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ossia_midi_notes",
+    "description": "Read a bounded page of MIDI notes with pitches, instruments and timing in seconds. See the import guide.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "A page of performed notes from a local Standard MIDI File.",
+      "properties": {
+        "limit": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "MidiNotesArgs",
       "type": "object"
     },
     "annotations": {
@@ -330,6 +371,7 @@
             "music-xml",
             "mxl",
             "midi",
+            "wav",
             "pdf",
             "png",
             "jpeg",
@@ -365,7 +407,7 @@
         },
         "modelService": {
           "default": null,
-          "description": "Selected enabled model service for recognition inputs.",
+          "description": "Selected enabled model service for transcription inputs.",
           "type": [
             "string",
             "null"
@@ -495,6 +537,7 @@
             "music-xml",
             "mxl",
             "midi",
+            "wav",
             "pdf",
             "png",
             "jpeg",
@@ -647,7 +690,7 @@
         },
         "modelService": {
           "default": null,
-          "description": "Selected enabled model service for recognition inputs.",
+          "description": "Selected enabled model service for transcription inputs.",
           "type": [
             "string",
             "null"

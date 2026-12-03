@@ -107,7 +107,7 @@ fn manifest() -> Result<Vec<StarterScore>> {
         }
         if entry.format.is_omr() {
             return Err(invalid(format!(
-                "starter score {id} requires remote score recognition"
+                "starter score {id} requires remote score transcription"
             )));
         }
         if !ids.insert(id.to_owned()) {

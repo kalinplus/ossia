@@ -63,6 +63,8 @@ fn is_path_field(key: &str) -> bool {
             | "sourcePath"
             | "directory"
             | "omrSource"
+            | "audioSource"
+            | "audioOriginal"
             | "outputPath"
             | "outputDirectory"
             | "engineRoot"
