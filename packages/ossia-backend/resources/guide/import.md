@@ -1,4 +1,4 @@
-# Import and recognition
+# Import and transcription
 
 For score creation and editing, see [Create and edit](editing.md). For verification, see [Evidence and checks](evidence.md).
 
@@ -18,7 +18,7 @@ For score creation and editing, see [Create and edit](editing.md). For verificat
    `verification.differences` and actual pitches; no document is created.
 4. When a document is created, inspect the rendered score as needed. Call
    `ossia_context` for its score link and include the link in the reply. For
-   image and PDF recognition, see the workflow below.
+   image and PDF transcription, see the workflow below.
 
 ## Import inputs
 
@@ -33,7 +33,7 @@ from the extension. `title` defaults from the filename and `author` defaults to
 | `.musicxml`, `.xml`                              | MusicXML converted locally by `musicxml2ly`.                                                                                                                                                                                   |
 | `.mxl`                                           | Compressed MusicXML converted locally; the archive must contain exactly one rootfile in `META-INF/container.xml`.                                                                                                              |
 | `.mid`, `.midi`                                  | MIDI converted locally by `midi2ly`.                                                                                                                                                                                           |
-| `.pdf`, `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff` | `ossia_import` and `ossia_convert` use an enabled score recognition service. Without one, follow the visual transcription workflow below. Recognition may take up to 30 minutes and must return exactly one MusicXML movement. |
+| `.pdf`, `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff` | `ossia_import` and `ossia_convert` use an enabled score transcription service. Without one, follow the visual transcription workflow below. Transcription may take up to 30 minutes and must return exactly one MusicXML movement. |
 
 ## Import reports and validation
 
@@ -77,17 +77,17 @@ Inspect the rendered score for beams, clefs, spacing, and collisions. Successful
 compilation and MIDI checks alone cannot establish readability or fidelity to a
 reference.
 
-## Image and PDF recognition
+## Image and PDF transcription
 
 Score transcription is optional. Call `ossia_model_services` (CLI: `ossia
 model-services`) to list enabled services, their capabilities, location, and
 configuration status. Each capability lists its supported formats; local
-recognition also lists its installed and enabled OCR languages. `ready` means the
+transcription also lists its installed and enabled OCR languages. `ready` means the
 executable is installed or remote settings are complete; it does not establish
 that a service actually works.
 
 For PDF or image inputs, use `ossia_convert` to inspect a candidate and
-`ossia_import` to create a score. When exactly one score recognition service is
+`ossia_import` to create a score. When exactly one score transcription service is
 enabled it is selected automatically; when multiple are enabled, pass the chosen
 service's `id` as `modelService`. Honor an explicit user choice or restriction.
 A remote service uploads the original input: clearly tell the user before using
@@ -98,7 +98,7 @@ voices and markings. If the result is unusable or materially inaccurate, try
 other enabled, ready services that support the input, unless the user restricted
 the service choice. Use `ossia_convert` with each service's `modelService` and
 `includeSource: true` to compare candidates before importing; do not assume a clean conversion proves
-recognition accuracy. Select the best candidate, import it, then compare the
+transcription accuracy. Select the best candidate, import it, then compare the
 result with the original and correct remaining errors through the editing
 workflow. Report uncertain or unreadable passages and any uncorrected errors.
 
@@ -114,13 +114,13 @@ result with the input and report uncertain details. If tools cannot inspect the
 input, explain the limitation and request a usable source.
 
 An enabled but uninstalled or misconfigured service, a missing language model,
-a connection failure, or a recognition error should be reported with its
+a connection failure, or a transcription error should be reported with its
 remedy. Local Audiveris can recognize notation without OCR language models,
 but lyrics and other text may be missing. Configure services in the desktop app
 under **Model services → Score transcription**; MCP and CLI do not change settings.
 Settings apply to subsequent operations without restarting the backend.
 
-For online recognition, select **Ossia OMR** or **Custom** in that page. Enter
+For online transcription, select **Ossia OMR** or **Custom** in that page. Enter
 its access key; a custom service also requires its HTTPS base URL (HTTP is
 accepted for loopback). Do not ask the user to send an access key in chat or on
 a command line.

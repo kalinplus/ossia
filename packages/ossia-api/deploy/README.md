@@ -115,7 +115,7 @@ for example `location /omr/ { proxy_pass http://127.0.0.1:3212/; }`. Keep the
 configured base URL and access key consistent with the client.
 
 In Ossia, open **Model services → Score transcription**, enable online
-recognition, choose **Custom**, enter the HTTPS base URL and access key, then
+transcription, choose **Custom**, enter the HTTPS base URL and access key, then
 save. HTTP is accepted only for loopback. The base URL must not have a trailing
 slash, query or fragment.
 
@@ -158,5 +158,5 @@ and retained jobs, point `OSSIA_API_HOME` to the existing OMR home and configure
 the systemd user, group and `ReadWritePaths` to access that same directory.
 Do not start both services against the same directory. Install the new unit and
 binary, validate the proxy and token, then start the new service and run both
-the health and recognition checks above. Keep the old binary and configuration
+the health and transcription checks above. Keep the old binary and configuration
 available for rollback until verification succeeds.

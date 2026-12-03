@@ -16,6 +16,8 @@ subcommand is given.
   `score.ly`, edit ownership, versions and recovery.
 - `packages/ossia-backend`: single-instance local backend, IPC, HTTP, jobs,
   file watching, document contexts/events, CLI and MCP.
+- `packages/ossia-transcription`: shared transcription input validation and
+  model adapters, used by the backend and standalone API.
 - `packages/ossia-api`: standalone HTTP model service with authentication and a
   persistent job queue; currently it exposes Audiveris OMR.
 - `packages/ossia-integrations`: Agent host detection and integration lifecycle;
@@ -30,16 +32,17 @@ subcommand is given.
 Allowed dependency direction:
 `ossia-types` → `ossia-score` → `ossia-engine` → `ossia-library` →
 `ossia-backend`; each crate in that chain may depend only on crates before it.
-`ossia-integrations` depends on `ossia-types` and is used by the backend and
-desktop. `ossia-api` depends on `ossia-types` and `ossia-transcription`,
-independently of the backend. One backend instance owns each data directory.
+`ossia-integrations` and `ossia-transcription` depend on `ossia-types` and are
+used by the backend and desktop. `ossia-api` depends on `ossia-types` and
+`ossia-transcription`, independently of the backend. One backend instance owns
+each data directory.
 
 The score page talks to the backend over HTTP, which listens on loopback by
 default and can be configured for LAN access. CLI operations and MCP call the
 same backend operations over IPC and start the resident backend on demand.
 Closing a page or MCP connection does not stop compilation. The browser score
 page has no Tauri privileges; only the `management` window does.
-PDF and image recognition can send source files to a configured remote OMR
+PDF and image transcription can send source files to a configured remote OMR
 service; the desktop updater also accesses the network.
 
 # Cross-layer contracts

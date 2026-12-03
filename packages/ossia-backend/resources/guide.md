@@ -12,8 +12,8 @@ each linked path and resolving links relative to the containing document.
 - [Create and edit](guide/editing.md): score creation, selections, user
   annotations, freehand drawings, editing, library titles, Jianpu and LilyPond
   reference.
-- [Import and recognition](guide/import.md): supported inputs, conversion,
-  remote score recognition, import reports and validation.
+- [Import and transcription](guide/import.md): supported inputs, conversion,
+  remote score transcription, import reports and validation.
 - [Evidence and checks](guide/evidence.md): musical evidence, expectations,
   reference comparisons, existing-version review and paged job results.
 - [History and deletion](guide/library.md): history, restoration, trash and

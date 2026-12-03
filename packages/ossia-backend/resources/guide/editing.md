@@ -4,7 +4,7 @@
 
 Establish the requested music and instruments. Copy an applicable starter source
 below to the host workspace and adjust it to create a self-contained `.ly` file.
-Import it using [Import and recognition](import.md). A successful import creates
+Import it using [Import and transcription](import.md). A successful import creates
 the document and its initial version; begin an edit only if changes remain.
 
 ## Score scaffolds
