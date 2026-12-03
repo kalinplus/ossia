@@ -437,11 +437,11 @@
   },
   "faq.audioQuestion": {
     "en": "Can Ossia transcribe audio?",
-    "zh": "Ossia 支持音频扒谱吗？"
+    "zh": "Ossia 支持音频转谱吗？"
   },
   "faq.audioAnswer": {
-    "en": "Ossia does not have built-in audio transcription, but your agent may be able to help. Try asking it to import an audio file as a score.",
-    "zh": "Ossia 没有提供内置的音频转谱功能，但也许你的 Agent 可以做到，不妨让它试着将音频文件导入为乐谱。"
+    "en": "Audio transcription is experimental. On an Apple Silicon Mac, select a model under Model services → Audio transcription, then ask your agent to import a WAV file as a score. Review and refine the resulting MIDI draft.",
+    "zh": "音频转谱已实验性支持。在 Apple Silicon Mac 上，可以在“模型服务 → 音频转谱”中选择模型，然后让 Agent 将 WAV 音频导入为乐谱。生成的 MIDI 初稿需要校对和整理。"
   },
   "faq.resultsQuestion": {
     "en": "Why didn’t my agent produce the result I expected?",

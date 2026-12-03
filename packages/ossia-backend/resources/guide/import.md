@@ -27,12 +27,13 @@ file must be at most 128 MiB. `format` is optional and is otherwise inferred
 from the extension. `title` defaults from the filename and `author` defaults to
 `"Ossia"`.
 
-| Input                                            | Handling                                                                                                                                                                                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.ly`                                            | UTF-8 LilyPond source; imported directly.                                                                                                                                                                                      |
-| `.musicxml`, `.xml`                              | MusicXML converted locally by `musicxml2ly`.                                                                                                                                                                                   |
-| `.mxl`                                           | Compressed MusicXML converted locally; the archive must contain exactly one rootfile in `META-INF/container.xml`.                                                                                                              |
-| `.mid`, `.midi`                                  | MIDI converted locally by `midi2ly`.                                                                                                                                                                                           |
+| Input                                            | Handling                                                                                                                                                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.ly`                                            | UTF-8 LilyPond source; imported directly.                                                                                                                                                                                          |
+| `.musicxml`, `.xml`                              | MusicXML converted locally by `musicxml2ly`.                                                                                                                                                                                       |
+| `.mxl`                                           | Compressed MusicXML converted locally; the archive must contain exactly one rootfile in `META-INF/container.xml`.                                                                                                                  |
+| `.wav`                                           | Uses an enabled audio transcription service; see the workflow below.                                                                                                                                                               |
+| `.mid`, `.midi`                                  | MIDI converted locally by `midi2ly`.                                                                                                                                                                                               |
 | `.pdf`, `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff` | `ossia_import` and `ossia_convert` use an enabled score transcription service. Without one, follow the visual transcription workflow below. Transcription may take up to 30 minutes and must return exactly one MusicXML movement. |
 
 ## Import reports and validation
@@ -77,11 +78,38 @@ Inspect the rendered score for beams, clefs, spacing, and collisions. Successful
 compilation and MIDI checks alone cannot establish readability or fidelity to a
 reference.
 
+## Audio transcription
+
+Call `ossia_model_services` and select a ready `audio_transcription` service that
+supports the input format. If several match, pass the chosen `id` as `modelService`;
+honor the user's choice. Tell the user before sending audio to a remote service.
+If no service is ready, tell the user where to configure one in **Model services →
+Audio transcription**; MCP and CLI cannot change settings.
+If the user requests a different MuScriptor model, ask them to select it there;
+the local service supports small FP32, medium INT4, and medium FP16. Each model
+is downloaded separately. A queued task fails if its selected model changes before
+the task starts; submit it again after the requested model is ready.
+
+Use `ossia_convert` to inspect a candidate or `ossia_import` to create a score.
+For MuScriptor, input must be PCM or 32-bit float WAV, 8–192 kHz, up to eight
+channels and 30 minutes. Its result is a MIDI draft; a confirmation retry reuses
+that result, including its original model, even if the selected model changes.
+The report provides the retained input as `audioOriginal`, output as
+`audioSource`, its format as `audioSourceFormat`, and model details including the
+selected `audioModel.variant` as `audioModel`.
+
+For MIDI output, call `ossia_midi_notes` with
+`{"path":"<audioSource>","offset":0,"limit":128}` and follow `nextOffset` to
+inspect pitches, instruments and timing in seconds. The tool accepts MIDI format 0 or 1 with ticks-per-quarter timing. Use these events, the source
+audio and the LilyPond draft to decide meter, rhythm and voices; check the score
+and playback as needed. If you cannot analyze the audio, say so instead of claiming
+an audio comparison. Conversion and compilation do not prove transcription accuracy.
+
 ## Image and PDF transcription
 
 Score transcription is optional. Call `ossia_model_services` (CLI: `ossia
 model-services`) to list enabled services, their capabilities, location, and
-configuration status. Each capability lists its supported formats; local
+configuration status. The `score_transcription` capability lists its supported formats; local
 transcription also lists its installed and enabled OCR languages. `ready` means the
 executable is installed or remote settings are complete; it does not establish
 that a service actually works.
@@ -116,16 +144,12 @@ input, explain the limitation and request a usable source.
 An enabled but uninstalled or misconfigured service, a missing language model,
 a connection failure, or a transcription error should be reported with its
 remedy. Local Audiveris can recognize notation without OCR language models,
-but lyrics and other text may be missing. Configure services in the desktop app
-under **Model services → Score transcription**; MCP and CLI do not change settings.
-Settings apply to subsequent operations without restarting the backend.
+but lyrics and other text may be missing. Ask the user to configure services in
+**Model services → Score transcription**; MCP and CLI cannot change settings.
+Changes apply to subsequent operations without restarting the backend.
 
-For online transcription, select **Ossia OMR** or **Custom** in that page. Enter
-its access key; a custom service also requires its HTTPS base URL (HTTP is
-accepted for loopback). Do not ask the user to send an access key in chat or on
-a command line.
-
-The built-in and custom services store access keys separately; switching the
-service does not reuse the other service's key. Access keys are one-line
-secrets: do not ask the user to send one in chat or pass it on a command line.
-Do not probe the endpoint with a guessed key or edit `preferences.json` directly.
+For online transcription, the user can select **Ossia OMR** or **Custom** and
+enter its access key there. A custom service also needs an HTTPS base URL (HTTP
+is accepted for loopback). The services store keys separately. Do not ask for a
+key in chat or on a command line. Do not probe the endpoint with a guessed key
+or edit `preferences.json` directly.

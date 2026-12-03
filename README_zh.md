@@ -26,6 +26,7 @@ Ossia 可以一键接入常见 AI Agent（完整列表见[接入 Agent](#2-接�
 
 - 支持制作钢琴、吉他、尤克里里、小提琴及多重奏乐谱，也支持制作和改编简谱。
 - 支持导入 MusicXML、MIDI、PDF 和图片乐谱，可选用本地或在线 OMR 辅助识别。
+- 支持使用本地音频转写模型，将音频转成乐谱。
 - 支持导出 PDF、PNG、SVG、MusicXML、MIDI 和 WAV 格式的乐谱或音频文件。
 - 支持细粒度乐谱元素标注和自由绘画。
 - 支持在触控屏幕上浏览乐谱。
@@ -172,11 +173,13 @@ OMR 是可选的；没有配置服务时，配合能力较强的模型，Agent �
 
 > 如果你想自己部署服务，请参阅 [Ossia API 自部署指南](packages/ossia-api/deploy/README_zh.md)。
 
-### Q: Ossia 支持音频扒谱吗？
+### Q: Ossia 支持音频转谱吗？
 
-Ossia 没有提供内置的音频转谱功能，但也许你的 Agent 可以做到，不妨试试看：
+已实验性支持。在 Apple Silicon Mac 上，可以在「模型服务 → 音频转谱」中配置音频转写模型，后向 Agent 指派 WAV 音频转谱任务：
 
-> /ossia 把 audio.mp3 导入为乐谱。
+> /ossia 把 audio.wav 导入为乐谱。
+
+> 音频转写模型通常会将 WAV 音频转成 MIDI 流，MIDI 谱的观感效果不佳，一般还需要通过 Agent 优化排版。
 
 ### Q: 为什么 Agent 完成任务的结果不及预期？
 

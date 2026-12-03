@@ -12,7 +12,7 @@
   </p>
 </div>
 
-Ossia is AI-native music notation software that gives AI agents the tools and guidance they need to create scores through conversation.
+Ossia is AI-native music notation software built for a great experience. It gives AI agents the tools and guidance they need, so you can easily create scores through conversation.
 
 > Ossia is open source under [GPL-3.0-or-later](LICENSE). Commercial use, sale, and distribution are subject to the license, including requirements when distributing the software to retain copyright and license notices, provide recipients with corresponding source code, and license modified versions under the GPL. See the [license](LICENSE) and the [GNU GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html) for details.
 
@@ -22,10 +22,11 @@ Ossia is AI-native music notation software that gives AI agents the tools and gu
 
 ## Features
 
-Ossia connects to popular AI agents (see [Connect an agent](#2-connect-an-agent) for the full list). It also lets you:
+Ossia connects to popular AI agents with one click (see [Connect an agent](#2-connect-an-agent) for the full list). It also lets you:
 
-- Create scores for piano, guitar, ukulele, violin, ensembles, and more, including numbered notation.
-- Import MusicXML, MIDI, PDF, and images of scores, with optional local or online OMR for recognition.
+- Create scores for piano, guitar, ukulele, violin, and ensembles, and create or arrange numbered notation.
+- Import MusicXML, MIDI, PDF, and score images, with optional local or online OMR for transcription.
+- Transcribe audio into scores using a local audio transcription model.
 - Export scores or audio as PDF, PNG, SVG, MusicXML, MIDI, and WAV.
 - Annotate individual score elements and draw freely.
 - Browse scores on touchscreens.
@@ -129,13 +130,13 @@ Start a new agent conversation and begin your task with `$ossia` or `/ossia`. We
 
 ### 4. View the score
 
-On the score page, you can switch scores, restore versions, play music, annotate, draw, export, and adjust score settings.
+The Ossia score page offers a great interactive experience: you can switch scores, restore versions, play music, annotate, draw, export, and adjust score settings.
 
 <img src="docs/readme-assets/score-zh.webp" alt="Score page and drawing tools" width="720">
 
 ### 5. Export the score
 
-Ossia supports several export formats, each with its own options.
+Ossia supports several export formats, each with its own options. Choose the options that suit your needs.
 
 <img src="docs/readme-assets/export-en.webp" alt="Score export panel" width="720">
 
@@ -164,7 +165,7 @@ Under **Settings → About**, you can enable automatic update downloads and choo
 
 ## Q&A
 
-### Can Ossia import scores from PDFs or images?
+### Q: Can Ossia import scores from PDFs or images?
 
 Yes. For optical music recognition (OMR), under **Model services → Score transcription**, you can enable local Audiveris or configure Ossia OMR or a self-hosted online service to help convert PDFs or images into scores. Local Audiveris requires a download; optional language data supports English and Simplified Chinese lyrics and score text. Online services upload the original file.
 
@@ -172,13 +173,15 @@ OMR is optional. Without a configured service, your agent may still be able to r
 
 > To run your own service, see the [Ossia API self-hosting guide](packages/ossia-api/deploy/README.md).
 
-### Can Ossia transcribe audio?
+### Q: Can Ossia transcribe audio?
 
-Ossia does not have built-in audio transcription, but your agent may be able to help. Try asking:
+Audio transcription is experimental. On an Apple Silicon Mac, configure a model under **Model services → Audio transcription**, then ask your agent to import WAV audio as a score:
 
-> /ossia Import audio.mp3 as a score.
+> /ossia Import audio.wav as a score.
 
-### Why didn't my agent produce the result I expected?
+> Audio transcription models usually convert WAV audio into a MIDI stream. MIDI scores often need an agent to improve their layout.
+
+### Q: Why didn't my agent produce the result I expected?
 
 Ossia has been tested and optimized for common requests, but an agent may take a longer path or be unable to complete a task in a scenario that has not been tested.
 
