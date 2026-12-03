@@ -114,7 +114,7 @@ forwarding. Preserve an existing `/omr` prefix when existing clients use it;
 for example `location /omr/ { proxy_pass http://127.0.0.1:3212/; }`. Keep the
 configured base URL and access key consistent with the client.
 
-In Ossia, open **Model services → Score recognition**, enable online
+In Ossia, open **Model services → Score transcription**, enable online
 recognition, choose **Custom**, enter the HTTPS base URL and access key, then
 save. HTTP is accepted only for loopback. The base URL must not have a trailing
 slash, query or fragment.

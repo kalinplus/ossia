@@ -177,7 +177,7 @@ test('management descriptions wrap while controls stay on one row', async ({ pag
       }
       await page
         .getByRole('button', {
-          name: language === 'en-US' ? 'Score recognition' : '乐谱识别',
+          name: language === 'en-US' ? 'Score transcription' : '乐谱识别',
         })
         .click();
       if (language === 'en-US' && width === 1080) {

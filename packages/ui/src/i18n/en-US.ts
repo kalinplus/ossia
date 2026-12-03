@@ -150,7 +150,7 @@ export const enUS = {
   omrSelfHostedDocs: 'View the self-hosting guide on GitHub',
   omrAudiverisWebsite: 'View Audiveris on GitHub',
   omrLocalDownloading: 'Downloading…{percent}%',
-  omrSettingsSaveFailed: 'Could not save score recognition settings',
+  omrSettingsSaveFailed: 'Could not save score transcription settings',
   loading: 'Loading…',
   saveFailed: 'Could not save settings',
   startupFailed: 'Could not update launch at login',
@@ -386,7 +386,7 @@ export const enUS = {
   integrationGroup: 'Integrations',
   libraryGroup: 'Library',
   modelServices: 'Model services',
-  scoreRecognition: 'Score recognition',
+  scoreRecognition: 'Score transcription',
   scoreRecognitionDescription:
     'Use optical music recognition (OMR) to transcribe images and PDFs faster. You can configure multiple OMR services.',
   scoreRecognitionOptional:

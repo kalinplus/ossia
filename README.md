@@ -166,7 +166,7 @@ Under **Settings → About**, you can enable automatic update downloads and choo
 
 ### Can Ossia import scores from PDFs or images?
 
-Yes. For optical music recognition (OMR), under **Model services → Score recognition**, you can enable local Audiveris or configure Ossia OMR or a self-hosted online service to help convert PDFs or images into scores. Local Audiveris requires a download; optional language data supports English and Simplified Chinese lyrics and score text. Online services upload the original file.
+Yes. For optical music recognition (OMR), under **Model services → Score transcription**, you can enable local Audiveris or configure Ossia OMR or a self-hosted online service to help convert PDFs or images into scores. Local Audiveris requires a download; optional language data supports English and Simplified Chinese lyrics and score text. Online services upload the original file.
 
 OMR is optional. Without a configured service, your agent may still be able to recognize a score when using a capable model. Check the result against the original.
 

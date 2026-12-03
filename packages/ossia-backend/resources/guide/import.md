@@ -79,7 +79,7 @@ reference.
 
 ## Image and PDF recognition
 
-Score recognition is optional. Call `ossia_model_services` (CLI: `ossia
+Score transcription is optional. Call `ossia_model_services` (CLI: `ossia
 model-services`) to list enabled services, their capabilities, location, and
 configuration status. Each capability lists its supported formats; local
 recognition also lists its installed and enabled OCR languages. `ready` means the
@@ -117,7 +117,7 @@ An enabled but uninstalled or misconfigured service, a missing language model,
 a connection failure, or a recognition error should be reported with its
 remedy. Local Audiveris can recognize notation without OCR language models,
 but lyrics and other text may be missing. Configure services in the desktop app
-under **Model services → Score recognition**; MCP and CLI do not change settings.
+under **Model services → Score transcription**; MCP and CLI do not change settings.
 Settings apply to subsequent operations without restarting the backend.
 
 For online recognition, select **Ossia OMR** or **Custom** in that page. Enter
