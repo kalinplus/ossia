@@ -190,11 +190,11 @@ export function OmrSettingsPage({
   return (
     <section className="page-section settings-page" aria-labelledby="omr-title">
       <div className="page-intro">
-        <h1 id="omr-title">{t('scoreRecognition')}</h1>
+        <h1 id="omr-title">{t('scoreTranscription')}</h1>
         <p>
-          {t('scoreRecognitionDescription')}
+          {t('scoreTranscriptionDescription')}
           <br />
-          {t('scoreRecognitionOptional')}
+          {t('scoreTranscriptionOptional')}
         </p>
       </div>
       <div className="settings-groups">

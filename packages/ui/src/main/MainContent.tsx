@@ -550,7 +550,7 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
     agents: { group: t('integrationGroup'), title: t('agents') },
     scores: { group: t('libraryGroup'), title: t('myScores') },
     skills: { group: t('libraryGroup'), title: t('skills') },
-    omr: { group: t('modelServices'), title: t('scoreRecognition') },
+    omr: { group: t('modelServices'), title: t('scoreTranscription') },
     general: { group: t('settings'), title: t('general') },
     about: { group: t('settings'), title: t('about') },
   };
@@ -623,7 +623,7 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
             <NavItem
               active={page === 'omr'}
               icon={<ScanLine />}
-              label={t('scoreRecognition')}
+              label={t('scoreTranscription')}
               onClick={() => setPage('omr')}
             />
           </div>

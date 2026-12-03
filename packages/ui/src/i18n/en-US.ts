@@ -386,10 +386,10 @@ export const enUS = {
   integrationGroup: 'Integrations',
   libraryGroup: 'Library',
   modelServices: 'Model services',
-  scoreRecognition: 'Score transcription',
-  scoreRecognitionDescription:
+  scoreTranscription: 'Score transcription',
+  scoreTranscriptionDescription:
     'Use optical music recognition (OMR) to transcribe images and PDFs faster. You can configure multiple OMR services.',
-  scoreRecognitionOptional:
+  scoreTranscriptionOptional:
     'OMR is optional. Without a configured service, the agent uses its own capabilities to recognize scores, which may take longer.',
   openScoresInBrowser: 'Open My Scores in browser',
   myScores: 'My scores',

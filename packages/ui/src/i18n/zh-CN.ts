@@ -371,10 +371,10 @@ export const zhCN: Record<MessageKey, string> = {
   integrationGroup: '接入',
   libraryGroup: '资料库',
   modelServices: '模型服务',
-  scoreRecognition: '乐谱识别',
-  scoreRecognitionDescription:
+  scoreTranscription: '乐谱识别',
+  scoreTranscriptionDescription:
     '利用光学乐谱识别（OMR）技术，加速图像、PDF 转谱，可以同时配置多个 OMR 服务。',
-  scoreRecognitionOptional:
+  scoreTranscriptionOptional:
     'OMR 是可选的，没有配置时，Agent 将使用自身能力识别乐谱，可能需要更长时间。',
   openScoresInBrowser: '在浏览器中打开我的乐谱',
   myScores: '我的乐谱',
