@@ -1,4 +1,4 @@
-//! Recognition input validation and shared model adapters.
+//! Transcription input validation and shared model adapters.
 
 pub mod audiveris;
 pub mod formats;

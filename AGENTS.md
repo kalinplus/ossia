@@ -31,7 +31,7 @@ Allowed dependency direction:
 `ossia-types` → `ossia-score` → `ossia-engine` → `ossia-library` →
 `ossia-backend`; each crate in that chain may depend only on crates before it.
 `ossia-integrations` depends on `ossia-types` and is used by the backend and
-desktop. `ossia-api` depends on `ossia-types` and `ossia-recognition`,
+desktop. `ossia-api` depends on `ossia-types` and `ossia-transcription`,
 independently of the backend. One backend instance owns each data directory.
 
 The score page talks to the backend over HTTP, which listens on loopback by

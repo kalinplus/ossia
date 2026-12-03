@@ -10,7 +10,7 @@ name = "ossia-api"
 path = "src/main.rs"
 
 [dependencies]
-ossia-recognition = { path = "../ossia-recognition" }
+ossia-transcription = { path = "../ossia-transcription" }
 ossia-types = { path = "../ossia-types" }
 axum = { version = "0.8", features = ["multipart"] }
 clap = { version = "4", features = ["derive"] }

@@ -230,7 +230,7 @@ test(
     assert.ok(names.has('ossia-desktop'));
     assert.ok(names.has('tauri'));
     assert.ok(names.has('imagequant'));
-    assert.ok(names.has('ossia-recognition'));
+    assert.ok(names.has('ossia-transcription'));
     assert.ok(!names.has('ossia-api'));
   },
 );

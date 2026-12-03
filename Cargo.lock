@@ -3194,7 +3194,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "clap",
- "ossia-recognition",
+ "ossia-transcription",
  "ossia-types",
  "reqwest",
  "rusqlite",
@@ -3223,7 +3223,7 @@ dependencies = [
  "ossia-engine",
  "ossia-integrations",
  "ossia-library",
- "ossia-recognition",
+ "ossia-transcription",
  "ossia-score",
  "ossia-types",
  "percent-encoding",
@@ -3331,7 +3331,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ossia-recognition"
+name = "ossia-transcription"
 version = "0.1.0"
 dependencies = [
  "libc",

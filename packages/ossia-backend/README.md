@@ -22,7 +22,7 @@ The UI receives source-linked selection geometry and playback data produced by t
 
 ## Import and output routing
 
-`RuntimeEngine` in [`src/core/engine.rs`](src/core/engine.rs) delegates normal conversion and all rendering to the local engine. For PDF and images it uses the selected local or remote recognition service, then converts its MusicXML locally. The local backend and standalone OMR service use `ossia-recognition` for input validation, Audiveris execution and output validation. An OMR success is only an intermediate result: import still has conversion, validation and publication steps.
+`RuntimeEngine` in [`src/core/engine.rs`](src/core/engine.rs) delegates normal conversion and all rendering to the local engine. For PDF and images it uses the selected local or remote recognition service, then converts its MusicXML locally. The local backend and standalone OMR service use `ossia-transcription` for input validation, Audiveris execution and output validation. An OMR success is only an intermediate result: import still has conversion, validation and publication steps.
 
 New libraries import the embedded scores under [`resources/starter/`](resources/starter/) asynchronously. The manifest is validated at startup; entries import in order, and a resumed batch skips source hashes already present in the library.
 
