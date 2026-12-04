@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { TARGETS } from './update-feed.mjs';
 import { parseTag } from './version.mjs';
@@ -48,7 +48,7 @@ export async function publishUpdateFeed({
   }
 }
 
-async function main(argv) {
+export async function publishUpdateFeedFromArgs(argv) {
   const args = new Map();
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
@@ -66,12 +66,5 @@ async function main(argv) {
     notesFile: args.get('--notes-file'),
     stageDir: args.get('--stage-dir'),
     dryRun: args.has('--dry-run'),
-  });
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main(process.argv.slice(2)).catch((error) => {
-    console.error(`update feed: ${error.message}`);
-    process.exitCode = 1;
   });
 }

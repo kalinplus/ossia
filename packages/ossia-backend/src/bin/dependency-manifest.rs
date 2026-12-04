@@ -1,0 +1,29 @@
+use ossia_backend::{audiveris, muscriptor, ocr_data};
+use ossia_types::AudiverisLanguage;
+use serde_json::{json, Value};
+
+fn main() {
+    let mut entries: Vec<Value> = Vec::new();
+    let version = audiveris::TARGET_VERSION;
+    for &(suffix, size, sha256) in audiveris::INSTALLERS {
+        let name = format!("Audiveris-{version}-{suffix}");
+        entries.push(json!({"group":"audiveris", "path":format!("audiveris/{version}/{name}"), "url":format!("https://github.com/Audiveris/audiveris/releases/download/{version}/{name}"), "size":size, "sha256":sha256}));
+    }
+    let release = ocr_data::target();
+    for language in [AudiverisLanguage::Eng, AudiverisLanguage::ChiSim] {
+        let code = ocr_data::code(language);
+        let (size, sha256) = ocr_data::metadata(release, language);
+        entries.push(json!({"group":"tessdata", "path":format!("tessdata/{}/{code}.traineddata", release.version), "url":format!("https://raw.githubusercontent.com/tesseract-ocr/tessdata/{}/{code}.traineddata", release.version), "size":size, "sha256":sha256}));
+    }
+    for variant in muscriptor::VARIANTS {
+        let model = muscriptor::model(variant);
+        for &(name, size, sha256) in model.files {
+            let dir = format!(
+                "{}/{}/{}",
+                model.repository, model.revision, model.directory
+            );
+            entries.push(json!({"group":format!("muscriptor/{}", model.repository), "path":format!("muscriptor/{}/{name}", dir.trim_end_matches('/')), "url":format!("https://huggingface.co/{}/resolve/{}/{name}", model.repository, format!("{}/{}", model.revision, model.directory).trim_end_matches('/')), "size":size, "sha256":sha256}));
+        }
+    }
+    println!("{}", serde_json::to_string_pretty(&entries).unwrap());
+}

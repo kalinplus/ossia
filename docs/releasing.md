@@ -111,12 +111,12 @@ are unsigned and not notarized.
 
 ## Self-update
 
-Desktop clients default to the built-in Ossia update feed and can switch to
-GitHub. Ossia checks and downloads are anonymous. A fine-grained GitHub token
+New desktop installations default to GitHub and can switch to the Ossia source.
+Ossia checks and downloads are anonymous. A fine-grained GitHub token
 with read-only **Contents** access to `micooz/ossia` is used only when GitHub is
 selected.
 Custom installations can host a compatible mirror as described in
-[`update-mirror.md`](update-mirror.md).
+[`self-hosted-mirrors.md`](self-hosted-mirrors.md).
 
 The package script always sets `OSSIA_BUILD_STAMP` to the canonical tag derived
 from the package version. An explicitly supplied value must match that version.

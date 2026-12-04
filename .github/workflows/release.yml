@@ -249,6 +249,9 @@ jobs:
           cache: true
           install: false
       - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@1.92.0
+      - name: Check dependency mirror availability
+        run: node scripts/release/mirrors.mjs verify-dependencies
       - name: Download build artifacts
         uses: actions/download-artifact@v8.0.2
         with:

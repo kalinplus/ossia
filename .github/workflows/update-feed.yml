@@ -112,7 +112,7 @@ jobs:
           test -n "$OSSIA_RELEASES_REGION"
           test -n "$OSSIA_RELEASES_SECRET_ID"
           test -n "$OSSIA_RELEASES_SECRET_KEY"
-          node scripts/release/publish-update-feed.mjs \
+          node scripts/release/mirrors.mjs publish-updates \
             --tag "$TAG" \
             --asset-dir release \
             --notes-file release-notes.md \

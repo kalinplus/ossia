@@ -152,9 +152,12 @@ test('private resources stay untracked and out of the source archive', () => {
       'website/index.html',
       'packages/ossia-backend/src/lib.rs',
       'scripts/release/cos.mjs',
+      'scripts/release/download-source.mjs',
       'scripts/release/update-feed.mjs',
       'scripts/release/upload-update.mjs',
       'scripts/release/publish-update-feed.mjs',
+      'scripts/release/mirrors.mjs',
+      'scripts/release/mirror-verification.mjs',
     ];
     for (const file of [...privateFiles, ...publicFiles]) {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });

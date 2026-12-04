@@ -2,8 +2,10 @@
 
 The desktop management process checks the selected source, downloads the asset
 for the current platform, verifies it, and replaces the application. The default
-source is the built-in Ossia feed; GitHub Releases for `micooz/ossia` remain
-selectable. The score page and local backend do not contact either source.
+source is GitHub Releases for `micooz/ossia`; the built-in Ossia feed is also
+selectable. The selected download source also applies to
+[model service files](self-hosted-mirrors.md#model-service-dependencies).
+The score page and local backend do not contact either source.
 
 ## Access
 
@@ -19,7 +21,7 @@ followed without the token. The Ossia source never sends an authorization
 header. Only HTTPS is accepted outside loopback test servers.
 
 The feed contract and a self-hosted mirror guide are in
-[`update-mirror.md`](update-mirror.md).
+[`self-hosted-mirrors.md`](self-hosted-mirrors.md).
 
 ## Channels and build eligibility
 

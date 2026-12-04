@@ -111,7 +111,8 @@ test('dry-run builds every feed using the real uploader without publishing', asy
     await promisify(execFile)(
       process.execPath,
       [
-        'scripts/release/publish-update-feed.mjs',
+        'scripts/release/mirrors.mjs',
+        'publish-updates',
         '--tag',
         'v0.1.0-beta.20',
         '--asset-dir',

@@ -145,7 +145,7 @@ test('upload CLI stages a merged manifest without credentials in dry-run mode', 
       current,
       JSON.stringify({ schemaVersion: 1, target: 'darwin-arm64', releases: [] }),
     );
-    fs.writeFileSync(env, 'OSSIA_RELEASES_URL=https://ossia-releases.maisow.com\n');
+    fs.writeFileSync(env, 'OSSIA_RELEASES_URL=https://releases.example.com\n');
     const output = execFileSync(
       process.execPath,
       [
@@ -192,7 +192,7 @@ test('upload CLI refuses a release without notes', () => {
       current,
       JSON.stringify({ schemaVersion: 1, target: 'darwin-arm64', releases: [] }),
     );
-    fs.writeFileSync(env, 'OSSIA_RELEASES_URL=https://ossia-releases.maisow.com\n');
+    fs.writeFileSync(env, 'OSSIA_RELEASES_URL=https://releases.example.com\n');
     assert.throws(
       () =>
         execFileSync(
