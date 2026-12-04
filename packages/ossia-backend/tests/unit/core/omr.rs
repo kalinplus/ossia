@@ -253,6 +253,7 @@ fn audio_service_does_not_affect_score_service_selection() {
     let home = tempfile::tempdir().unwrap();
     let preferences = UiPreferences {
         muscriptor_enabled: true,
+        muscriptor_models: Some(vec![ossia_types::MuscriptorVariant::MediumInt4]),
         audiveris_enabled: true,
         ..UiPreferences::default()
     };

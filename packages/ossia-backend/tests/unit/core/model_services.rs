@@ -119,6 +119,7 @@ fn selected_model_controls_audio_readiness() {
     let mut preferences = UiPreferences {
         muscriptor_enabled: true,
         muscriptor_model: ossia_types::MuscriptorVariant::SmallFp32,
+        muscriptor_models: None,
         ..UiPreferences::default()
     };
     crate::preferences::save(home.path(), &preferences).unwrap();
@@ -152,6 +153,7 @@ fn legacy_model_preferences_and_multiple_model_services() {
     let mut preferences = UiPreferences {
         muscriptor_enabled: true,
         muscriptor_model: ossia_types::MuscriptorVariant::SmallFp32,
+        muscriptor_models: None,
         ..UiPreferences::default()
     };
     assert_eq!(

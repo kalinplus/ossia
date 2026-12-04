@@ -160,7 +160,7 @@ impl Default for UiPreferences {
             audiveris_enabled: false,
             muscriptor_enabled: false,
             muscriptor_model: crate::MuscriptorVariant::default(),
-            muscriptor_models: None,
+            muscriptor_models: Some(Vec::new()),
             audiveris_languages: Vec::new(),
             ossia_omr_enabled: Some(false),
             ossia_omr_url: None,

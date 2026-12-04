@@ -11,6 +11,7 @@ fn missing_file_uses_defaults() {
     assert_eq!(preferences, UiPreferences::default());
     assert_eq!(preferences.ossia_omr_provider, OssiaOmrProvider::Custom);
     assert!(!preferences.ossia_omr_enabled());
+    assert!(preferences.muscriptor_models().is_empty());
 }
 
 #[test]
