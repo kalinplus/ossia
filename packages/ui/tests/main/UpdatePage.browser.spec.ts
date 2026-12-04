@@ -481,7 +481,7 @@ test('release builds fetch release notes when the snapshot has none', async ({ p
     .toBe(true);
 });
 
-test('about rows keep controls beside their labels at common window widths', async ({ page }) => {
+test('about rows keep controls beside their content at common window widths', async ({ page }) => {
   await mockManagement(page, { updateState: found });
   await page.goto('/main.html');
   await page.getByRole('button', { name: '关于', exact: true }).click();
@@ -489,12 +489,14 @@ test('about rows keep controls beside their labels at common window widths', asy
     await page.setViewportSize({ width, height: 720 });
     for (const row of await page.locator('.about-page .settings-row').all()) {
       const label = await row.locator('.setting-label').first().boundingBox();
+      const bounds = await row.boundingBox();
       const control = await row
         .locator('.update-version-actions, .secondary-button, .switch, .segmented, .text-button')
         .first()
         .boundingBox();
-      expect(control!.y).toBeLessThan(label!.y + label!.height);
-      expect(control!.y + control!.height).toBeGreaterThan(label!.y);
+      expect(control!.x).toBeGreaterThanOrEqual(label!.x + label!.width);
+      expect(control!.y).toBeGreaterThanOrEqual(bounds!.y);
+      expect(control!.y + control!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height);
     }
     expect(
       await page
@@ -506,10 +508,13 @@ test('about rows keep controls beside their labels at common window widths', asy
   await source.locator('.setting-note').evaluate((element) => {
     element.textContent = '下载说明 '.repeat(80);
   });
-  const label = await source.locator('.setting-label').boundingBox();
+  const bounds = await source.boundingBox();
   const control = await source.locator('.segmented').boundingBox();
-  expect(control!.y).toBeLessThan(label!.y + label!.height);
-  expect(control!.y + control!.height).toBeGreaterThan(label!.y);
+  expect(control!.y + control!.height / 2).toBeCloseTo(bounds!.y + bounds!.height / 2, 0);
+  const community = page.locator('.settings-row').filter({ hasText: '社区' });
+  const label = await community.locator('.setting-label').boundingBox();
+  const link = await community.getByRole('button', { name: 'GitHub' }).boundingBox();
+  expect(link!.y + link!.height / 2).toBeCloseTo(label!.y + label!.height / 2, 0);
 });
 
 test('cancels a download from About and enables changing its source', async ({ page }) => {
