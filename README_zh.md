@@ -50,6 +50,10 @@ Ossia 可以帮你从现有乐谱或简单想法开始，一步步完成乐谱�
 
 在未开启在线识别时，让 Agent 识别 PDF 乐谱，并对照原谱校对调整。
 
+<img src="docs/readme-assets/case-transcribe-audio.webp" alt="将音频转成乐谱并整理速度和排版" width="720">
+
+导入音频，修正速度并整理排版。转写结果仍需对照原音频校对。
+
 ### 改编乐谱
 
 <img src="docs/readme-assets/case-arrange.webp" alt="改编钢琴四手连弹乐谱" width="720">

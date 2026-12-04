@@ -8,8 +8,8 @@
     "zh": "用自然语言制作乐谱"
   },
   "hero.description": {
-    "en": "Create, arrange, analyze, and refine sheet music alongside your AI agent. Start with a sentence, a score file, or a photo.",
-    "zh": "与你的 AI Agent 一起创作、改编、分析并打磨乐谱。从一句灵感、一份文件，或一张纸谱照片开始。"
+    "en": "Create, arrange, analyze, and refine sheet music alongside your AI agent. Start with a sentence, a score file, a photo, or an audio recording.",
+    "zh": "与你的 AI Agent 一起创作、改编、分析并打磨乐谱。从一句灵感、一份乐谱、一张照片或一段音频开始。"
   },
   "hero.download": {
     "en": "Download Ossia",
@@ -44,8 +44,8 @@
     "zh": "从手头的素材出发"
   },
   "features.importDescription": {
-    "en": "Import MusicXML, MIDI, PDF, or score images, and export scores as PDF, PNG, SVG, or MusicXML, and audio as MIDI or WAV. Optional OMR support helps recognize scans and PDFs faster.",
-    "zh": "导入 MusicXML、MIDI、PDF 或纸谱照片，导出 PDF、PNG、SVG、MusicXML 乐谱及 MIDI、WAV 音频。面对图片与 PDF，还可启用可选的 OMR 服务辅助识别。"
+    "en": "Import MusicXML, MIDI, PDF, or score images, and experiment with transcribing audio into a score. Export PDF, PNG, SVG, MusicXML, MIDI, or WAV. Optional OMR support helps recognize scans and PDFs faster.",
+    "zh": "导入 MusicXML、MIDI、PDF 或纸谱照片，也可体验将音频转成乐谱。支持导出 PDF、PNG、SVG、MusicXML、MIDI 和 WAV。图片与 PDF 可启用 OMR 服务辅助识别。"
   },
   "features.libraryLinkLabel": {
     "en": "View full image: Ossia score library",
@@ -170,6 +170,10 @@
   "guide.omrLink": {
     "en": "Recognize images & PDFs",
     "zh": "识别图片与 PDF"
+  },
+  "guide.audioLink": {
+    "en": "Transcribe audio",
+    "zh": "音频转谱"
   },
   "guide.faqLink": {
     "en": "FAQ",
@@ -423,6 +427,18 @@
     "en": "Score transcription settings",
     "zh": "乐谱识别设置"
   },
+  "audio.title": {
+    "en": "Transcribe audio",
+    "zh": "音频转谱"
+  },
+  "audio.description": {
+    "en": "Audio transcription is experimental. On an Apple Silicon Mac, enable the local MuScriptor service and at least one model under Model services → Audio transcription. The model files are downloaded when first enabled. Ask your agent to import an audio recording as a score; it can convert the audio to WAV if needed and refine the resulting MIDI draft. Check the rhythm, pitches, and voices against the original audio. MuScriptor models use the CC BY-NC 4.0 non-commercial license.",
+    "zh": "音频转谱目前处于实验性阶段。在 Apple Silicon Mac 上，前往“模型服务 → 音频转谱”，启用 MuScriptor 本地服务和至少一个模型，首次启用时会下载模型文件。让 Agent 将音频导入为乐谱；必要时 Agent 可以将音频转换为 WAV，并整理生成的 MIDI 草稿。请对照原音频检查节奏、音高和声部。MuScriptor 模型采用 CC BY-NC 4.0 非商用许可。"
+  },
+  "audio.example": {
+    "en": "/ossia Import this audio as a score.",
+    "zh": "/ossia 把这段音频导入为乐谱。"
+  },
   "faq.title": {
     "en": "Frequently asked questions",
     "zh": "常见问题"
@@ -440,8 +456,8 @@
     "zh": "Ossia 支持音频转谱吗？"
   },
   "faq.audioAnswer": {
-    "en": "Audio transcription is experimental. On an Apple Silicon Mac, select a model under Model services → Audio transcription, then ask your agent to import a WAV file as a score. Review and refine the resulting MIDI draft.",
-    "zh": "音频转谱已实验性支持。在 Apple Silicon Mac 上，可以在“模型服务 → 音频转谱”中选择模型，然后让 Agent 将 WAV 音频导入为乐谱。生成的 MIDI 初稿需要校对和整理。"
+    "en": "Audio transcription is experimental. Enable a local model under Model services → Audio transcription, then ask your agent to import an audio recording as a score. Review and refine the resulting MIDI draft against the original audio.",
+    "zh": "音频转谱目前处于实验性阶段。可以在“模型服务 → 音频转谱”中启用本地模型，让 Agent 将音频导入为乐谱，并对照原音频校对和整理 MIDI 草稿。"
   },
   "faq.resultsQuestion": {
     "en": "Why didn’t my agent produce the result I expected?",
@@ -578,6 +594,18 @@
   "cases.import-image.imageLabel": {
     "en": "View full image: Import an image of a score",
     "zh": "查看大图：导入图片乐谱"
+  },
+  "cases.transcribe-audio.title": {
+    "en": "Transcribing audio into a score and refining its tempo and layout",
+    "zh": "将音频转成乐谱并整理速度和排版"
+  },
+  "cases.transcribe-audio.prompt": {
+    "en": "Import audio, adjust the tempo, and organize the layout. The transcription still needs to be checked against the original recording.",
+    "zh": "导入音频，修正速度并整理排版。转写结果仍需对照原音频校对。"
+  },
+  "cases.transcribe-audio.imageLabel": {
+    "en": "View full image: Transcribe audio into a score",
+    "zh": "查看大图：音频转谱"
   },
   "cases.import-pdf.title": {
     "en": "Agent transcribing and checking a PDF score in Ossia",

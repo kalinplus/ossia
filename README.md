@@ -50,6 +50,10 @@ Import this score image, check it carefully against the original, and correct an
 
 Ask an agent to transcribe a PDF score without online OMR, then check and refine the result against the original.
 
+<img src="docs/readme-assets/case-transcribe-audio.webp" alt="Transcribing audio into a score and refining its tempo and layout" width="720">
+
+Import audio, adjust the tempo, and organize the layout. The transcription still needs to be checked against the original recording.
+
 ### Arrange scores
 
 <img src="docs/readme-assets/case-arrange.webp" alt="Arranging a score for piano four hands" width="720">

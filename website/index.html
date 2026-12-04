@@ -62,7 +62,7 @@
           <p class="hero-lead">
             <span data-i18n="hero.description">
               Create, arrange, analyze, and refine sheet music alongside your AI agent. Start with a
-              sentence, a score file, or a photo.
+              sentence, a score file, a photo, or an audio recording.
             </span>
           </p>
           <div class="actions">
@@ -112,9 +112,9 @@
                 <h3><span data-i18n="features.importTitle">Start from what you have</span></h3>
                 <p>
                   <span data-i18n="features.importDescription">
-                    Import MusicXML, MIDI, PDF, or score images, and export publication-ready PDF,
-                    PNG, SVG, MusicXML, MIDI, or WAV. Optional OMR support helps recognize scans and
-                    PDFs faster.
+                    Import MusicXML, MIDI, PDF, or score images, and experiment with transcribing
+                    audio into a score. Export PDF, PNG, SVG, MusicXML, MIDI, or WAV. Optional OMR
+                    support helps recognize scans and PDFs faster.
                   </span>
                 </p>
               </article>
@@ -129,8 +129,8 @@
               ><img
                 src="./assets/library-en.webp"
                 alt="Ossia score library interface"
-                width="1150"
-                height="785"
+                width="2384"
+                height="1644"
                 loading="lazy"
                 data-i18n-alt="features.libraryAlt"
                 data-locale-image="library"
@@ -234,6 +234,27 @@
               <p data-i18n="cases.import-pdf.prompt">
                 Ask an agent to transcribe a PDF score without online OMR, then check and refine the
                 result against the original.
+              </p>
+            </article>
+            <article class="case">
+              <figure class="product-shot">
+                <a
+                  href="./assets/case-transcribe-audio.webp"
+                  data-lightbox=""
+                  aria-label="View full image: Transcribe audio into a score"
+                  data-i18n-aria-label="cases.transcribe-audio.imageLabel"
+                  ><img
+                    src="./assets/case-transcribe-audio.webp"
+                    alt="Transcribing audio into a score and refining its tempo and layout"
+                    data-i18n-alt="cases.transcribe-audio.title"
+                    loading="lazy"
+                    width="3248"
+                    height="1960"
+                /></a>
+              </figure>
+              <p data-i18n="cases.transcribe-audio.prompt">
+                Import audio, adjust the tempo, and organize the layout. The transcription still
+                needs to be checked against the original recording.
               </p>
             </article>
           </div>
@@ -610,6 +631,8 @@
             ><a href="#agent"><span data-i18n="guide.agentLink">Connect an AI agent</span></a
             ><a href="#updates"><span data-i18n="guide.updatesLink">Updates</span></a
             ><a href="#omr"><span data-i18n="guide.omrLink">Recognize images &amp; PDFs</span></a
+            ><a href="#audio-transcription"
+              ><span data-i18n="guide.audioLink">Transcribe audio</span></a
             ><a href="#faq"><span data-i18n="guide.faqLink">FAQ</span></a>
           </nav>
           <div class="manual-body">
@@ -1012,6 +1035,20 @@
                 </figure>
               </div>
             </section>
+            <section id="audio-transcription">
+              <h3><span data-i18n="audio.title">Transcribe audio</span></h3>
+              <p>
+                <span data-i18n="audio.description">
+                  Audio transcription is experimental. On an Apple Silicon Mac, enable the local
+                  MuScriptor service and at least one model under Model services → Audio
+                  transcription. The model files are downloaded when first enabled. Ask your agent
+                  to import an audio recording as a score; it can convert the audio to WAV if needed
+                  and refine the resulting MIDI draft. Check the rhythm, pitches, and voices against
+                  the original audio. MuScriptor models use the CC BY-NC 4.0 non-commercial license.
+                </span>
+              </p>
+              <p><code data-i18n="audio.example">/ossia Import this audio as a score.</code></p>
+            </section>
             <section id="faq">
               <h3><span data-i18n="faq.title">Frequently asked questions</span></h3>
               <details>
@@ -1035,9 +1072,10 @@
                 </summary>
                 <p>
                   <span data-i18n="faq.audioAnswer"
-                    >Audio transcription is experimental. On an Apple Silicon Mac, select a model
-                    under Model services → Audio transcription, then ask your agent to import a WAV
-                    file as a score. Review and refine the resulting MIDI draft.</span
+                    >Audio transcription is experimental. Enable a local model under Model services
+                    → Audio transcription, then ask your agent to import an audio recording as a
+                    score. Review and refine the resulting MIDI draft against the original
+                    audio.</span
                   >
                 </p>
               </details>
