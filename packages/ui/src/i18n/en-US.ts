@@ -386,6 +386,9 @@ export const enUS = {
   audioTranscription: 'Audio transcription',
   audioDescription:
     'Audio transcription models convert audio to MIDI, which the agent can then arrange into a readable score. You can configure multiple models, and the agent will automatically use them.',
+  audioExperimentalNotice:
+    'This feature is experimental. If you encounter any problems, please report them to the developer.',
+  audioReportIssue: 'Report an issue on GitHub',
   audioModelDescription:
     'MuScriptor is an open-source multi-instrument audio transcription model licensed under CC BY-NC 4.0 for non-commercial use.',
   audioCommunityDescription:

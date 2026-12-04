@@ -53,6 +53,24 @@
   gap: 24px;
 }
 
+.audio-experimental-notice {
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: color-mix(in srgb, var(--accent-text) 75%, var(--text));
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.audio-experimental-notice a {
+  color: inherit;
+}
+
+.audio-experimental-notice a:hover {
+  color: var(--text);
+}
+
 .settings-group-title {
   margin: 0 0 8px 2px;
   color: var(--muted);

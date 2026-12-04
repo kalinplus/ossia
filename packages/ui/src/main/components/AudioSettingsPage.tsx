@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n.tsx';
 import { DeleteDownloadButton } from './DeleteDownloadButton.tsx';
 
 const projectUrl = 'https://github.com/muscriptor/muscriptor';
+const issuesUrl = 'https://github.com/micooz/ossia/issues';
 const models: { id: MuscriptorVariant; label: string; size: string; source: string }[] = [
   {
     id: 'small-fp32',
@@ -152,6 +153,27 @@ export function AudioSettingsPage({
       <div className="page-intro">
         <h1 id="audio-title">{t('audioTranscription')}</h1>
         <p>{t('audioDescription')}</p>
+      </div>
+      <div className="audio-experimental-notice">
+        {t('audioExperimentalNotice')}
+        <a
+          className="omr-docs-link audiveris-link"
+          href={issuesUrl}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t('audioReportIssue')}
+          title={t('audioReportIssue')}
+          onClick={(event) => {
+            if (native) {
+              event.preventDefault();
+              void invoke('open_external_url', { url: issuesUrl }).catch((error) =>
+                notify(describe(error), 'error'),
+              );
+            }
+          }}
+        >
+          <ExternalLink aria-hidden="true" />
+        </a>
       </div>
       <div className="settings-groups">
         <section className="settings-group" aria-labelledby="muscriptor-title">
