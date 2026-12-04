@@ -1,23 +1,29 @@
 import { invoke } from '@tauri-apps/api/core';
 import { ExternalLink } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { ToastKind } from '../../components/Toast.tsx';
 import { describe } from '../../errors.ts';
 import type {
   AudiverisInstallStatus,
+  AudiverisLanguageStatus,
   ManagementPreferences,
   OssiaOmrProvider,
   OssiaOmrSettingsChange,
 } from '../../generated/protocol.ts';
 import { useI18n } from '../../i18n.tsx';
 import { AudiverisLanguages } from './AudiverisLanguages.tsx';
+import { DeleteDownloadButton } from './DeleteDownloadButton.tsx';
 import { Segmented } from './ui.tsx';
 
 export function OmrSettingsPage({
   native,
   preferences,
   busy,
+  installStatus,
+  setInstallStatus,
+  languages,
+  setLanguages,
   onOssiaOmrSave,
   onOssiaOmrClearToken,
   onAudiverisChanged,
@@ -26,6 +32,10 @@ export function OmrSettingsPage({
   native: boolean;
   preferences: ManagementPreferences | null;
   busy: boolean;
+  installStatus: AudiverisInstallStatus | null;
+  setInstallStatus: Dispatch<SetStateAction<AudiverisInstallStatus | null>>;
+  languages: AudiverisLanguageStatus[];
+  setLanguages: Dispatch<SetStateAction<AudiverisLanguageStatus[]>>;
   onOssiaOmrSave: (change: OssiaOmrSettingsChange) => Promise<boolean>;
   onOssiaOmrClearToken: (service: OssiaOmrProvider) => Promise<boolean>;
   onAudiverisChanged: (enabled: boolean) => void;
@@ -39,10 +49,18 @@ export function OmrSettingsPage({
   const [ossiaOmrUrl, setOssiaOmrUrl] = useState(preferences?.ossiaOmrUrl ?? '');
   const [ossiaOmrToken, setOssiaOmrToken] = useState('');
   const [ossiaOmrBusy, setOssiaOmrBusy] = useState(false);
-  const [installStatus, setInstallStatus] = useState<AudiverisInstallStatus | null>(null);
+  const [audiverisDeleting, setAudiverisDeleting] = useState(false);
   const lastInstallError = useRef<string | null>(null);
   const lastStatusError = useRef<string | null>(null);
   const audiverisChange = useRef(0);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!native) return;
@@ -68,12 +86,12 @@ export function OmrSettingsPage({
       active = false;
       window.clearInterval(timer);
     };
-  }, [native, notify]);
+  }, [native, notify, setInstallStatus]);
 
   useEffect(() => {
     const error = installStatus?.error ?? null;
     if (error && error !== lastInstallError.current) {
-      notify(`${t('omrLocalInstall')}：${error}`, 'error');
+      notify(`${t('omrLocalInstall')}：${error} ${t('downloadSourceRetry')}`, 'error');
       const change = audiverisChange.current;
       void invoke<ManagementPreferences>('management_preferences')
         .then((value) => {
@@ -90,7 +108,8 @@ export function OmrSettingsPage({
     try {
       await invoke('management_audiveris_set_enabled', { enabled });
       onAudiverisChanged(enabled);
-      setInstallStatus(await invoke<AudiverisInstallStatus>('management_audiveris_install_status'));
+      const value = await invoke<AudiverisInstallStatus>('management_audiveris_install_status');
+      if (mounted.current) setInstallStatus(value);
     } catch (error) {
       notify(describe(error), 'error');
     }
@@ -99,9 +118,28 @@ export function OmrSettingsPage({
   async function updateAudiveris() {
     try {
       await invoke('management_audiveris_update');
-      setInstallStatus(await invoke<AudiverisInstallStatus>('management_audiveris_install_status'));
+      const value = await invoke<AudiverisInstallStatus>('management_audiveris_install_status');
+      if (mounted.current) setInstallStatus(value);
     } catch (error) {
       notify(describe(error), 'error');
+    }
+  }
+
+  async function deleteAudiveris() {
+    audiverisChange.current += 1;
+    setAudiverisDeleting(true);
+    try {
+      await invoke('management_audiveris_delete');
+      onAudiverisChanged(false);
+      const value = await invoke<AudiverisInstallStatus>('management_audiveris_install_status');
+      if (mounted.current) setInstallStatus(value);
+    } catch (error) {
+      notify(describe(error), 'error');
+      void invoke<ManagementPreferences>('management_preferences')
+        .then((value) => onAudiverisChanged(value.audiverisEnabled))
+        .catch((reason) => notify(describe(reason), 'error'));
+    } finally {
+      setAudiverisDeleting(false);
     }
   }
 
@@ -265,6 +303,13 @@ export function OmrSettingsPage({
                     {t('omrLocalUpdate')}
                   </button>
                 )}
+                {installStatus?.installed && (
+                  <DeleteDownloadButton
+                    label="Audiveris"
+                    disabled={disabled || audiverisDeleting || installStatus.downloading}
+                    onDelete={() => void deleteAudiveris()}
+                  />
+                )}
                 <button
                   className="switch"
                   type="button"
@@ -272,7 +317,7 @@ export function OmrSettingsPage({
                   aria-labelledby="audiveris-enabled-label"
                   aria-describedby="audiveris-enabled-description"
                   aria-checked={preferences?.audiverisEnabled ?? false}
-                  disabled={disabled || !installStatus?.supported}
+                  disabled={disabled || audiverisDeleting || !installStatus?.supported}
                   data-unavailable={!installStatus?.supported || undefined}
                   onClick={() => void toggleAudiveris()}
                 >
@@ -280,9 +325,12 @@ export function OmrSettingsPage({
                 </button>
               </div>
             </div>
-            {preferences?.audiverisEnabled && (
+            {native && (
               <AudiverisLanguages
                 disabled={disabled || !installStatus?.supported}
+                serviceEnabled={preferences?.audiverisEnabled ?? false}
+                languages={languages}
+                setLanguages={setLanguages}
                 notify={notify}
               />
             )}

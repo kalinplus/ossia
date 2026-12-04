@@ -25,12 +25,12 @@ impl UpdateState {
     }
 }
 
-/// Remote service the desktop updater reads releases from.
+/// Source for desktop updates and model service downloads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum UpdateSource {
-    #[default]
     Ossia,
+    #[default]
     Github,
 }
 

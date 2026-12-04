@@ -232,3 +232,27 @@ fn concurrent_updates_preserve_both_fields() {
     assert_eq!(saved.language, Some(UiLanguage::ZhCn));
     assert_eq!(saved.theme, UiTheme::Dark);
 }
+
+#[test]
+fn download_source_defaults_and_existing_choices_are_preserved() {
+    let root = tempfile::tempdir().unwrap();
+    assert_eq!(
+        load(root.path()).unwrap().update_source,
+        UpdateSource::Github
+    );
+    for (saved, expected) in [
+        ("ossia", UpdateSource::Ossia),
+        ("github", UpdateSource::Github),
+    ] {
+        let preferences = UiPreferences {
+            update_source: expected,
+            ..UiPreferences::default()
+        };
+        save(root.path(), &preferences).unwrap();
+        assert_eq!(
+            load(root.path()).unwrap().update_source,
+            expected,
+            "{saved}"
+        );
+    }
+}

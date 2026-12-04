@@ -1,23 +1,37 @@
 import { invoke } from '@tauri-apps/api/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { ToastKind } from '../../components/Toast.tsx';
 import { describe } from '../../errors.ts';
 import type { AudiverisLanguage, AudiverisLanguageStatus } from '../../generated/protocol.ts';
 import { useI18n } from '../../i18n.tsx';
+import { DeleteDownloadButton } from './DeleteDownloadButton.tsx';
 
 export function AudiverisLanguages({
   disabled,
+  serviceEnabled,
+  languages,
+  setLanguages,
   notify,
 }: {
   disabled: boolean;
+  serviceEnabled: boolean;
+  languages: AudiverisLanguageStatus[];
+  setLanguages: Dispatch<SetStateAction<AudiverisLanguageStatus[]>>;
   notify: (message: string, kind?: ToastKind) => void;
 }) {
   const { t } = useI18n();
-  const [languages, setLanguages] = useState<AudiverisLanguageStatus[]>([]);
   const [pending, setPending] = useState<AudiverisLanguage | null>(null);
+  const mounted = useRef(false);
   const lastErrors = useRef<Partial<Record<AudiverisLanguage, string | null>>>({});
   const lastStatusError = useRef<string | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -42,7 +56,7 @@ export function AudiverisLanguages({
       active = false;
       window.clearInterval(timer);
     };
-  }, [notify]);
+  }, [notify, setLanguages]);
 
   useEffect(() => {
     const errors: string[] = [];
@@ -54,7 +68,7 @@ export function AudiverisLanguages({
       }
       lastErrors.current[language.language] = language.error;
     }
-    if (errors.length) notify(errors.join('；'), 'error');
+    if (errors.length) notify(`${errors.join('；')} ${t('downloadSourceRetry')}`, 'error');
   }, [languages, notify, t]);
 
   async function toggle(language: AudiverisLanguageStatus) {
@@ -64,9 +78,10 @@ export function AudiverisLanguages({
         language: language.language,
         enabled: !language.enabled,
       });
-      setLanguages(
-        await invoke<AudiverisLanguageStatus[]>('management_audiveris_languages_status'),
+      const value = await invoke<AudiverisLanguageStatus[]>(
+        'management_audiveris_languages_status',
       );
+      if (mounted.current) setLanguages(value);
     } catch (error) {
       notify(describe(error), 'error');
     } finally {
@@ -78,9 +93,25 @@ export function AudiverisLanguages({
     setPending(language.language);
     try {
       await invoke('management_audiveris_language_update', { language: language.language });
-      setLanguages(
-        await invoke<AudiverisLanguageStatus[]>('management_audiveris_languages_status'),
+      const value = await invoke<AudiverisLanguageStatus[]>(
+        'management_audiveris_languages_status',
       );
+      if (mounted.current) setLanguages(value);
+    } catch (error) {
+      notify(describe(error), 'error');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function remove(language: AudiverisLanguageStatus) {
+    setPending(language.language);
+    try {
+      await invoke('management_audiveris_language_delete', { language: language.language });
+      const value = await invoke<AudiverisLanguageStatus[]>(
+        'management_audiveris_languages_status',
+      );
+      if (mounted.current) setLanguages(value);
     } catch (error) {
       notify(describe(error), 'error');
     } finally {
@@ -91,6 +122,7 @@ export function AudiverisLanguages({
   return (
     <>
       {languages.map((language) => {
+        if (!serviceEnabled && !language.installed) return null;
         const label =
           language.language === 'eng' ? t('omrLanguageEnglish') : t('omrLanguageChinese');
         const note =
@@ -137,12 +169,19 @@ export function AudiverisLanguages({
                 <button
                   className="secondary-button"
                   type="button"
-                  disabled={disabled || pending !== null}
+                  disabled={disabled || !serviceEnabled || pending !== null}
                   aria-label={t('omrLanguageUpdate', { language: label })}
                   onClick={() => void update(language)}
                 >
                   {t('omrLocalUpdate')}
                 </button>
+              )}
+              {language.installed && (
+                <DeleteDownloadButton
+                  label={label}
+                  disabled={disabled || pending !== null || language.downloading}
+                  onDelete={() => void remove(language)}
+                />
               )}
               <button
                 className="switch"
@@ -151,7 +190,7 @@ export function AudiverisLanguages({
                 aria-labelledby={id}
                 aria-describedby={`${id}-description`}
                 aria-checked={language.enabled}
-                disabled={disabled || pending !== null}
+                disabled={disabled || !serviceEnabled || pending !== null}
                 onClick={() => void toggle(language)}
               >
                 <span />

@@ -436,3 +436,27 @@ async fn disk_full_preserves_existing_model_and_cleans_staging() {
         1
     );
 }
+#[tokio::test]
+async fn delete_removes_only_the_selected_model_and_disables_it() {
+    let home = tempfile::tempdir().unwrap();
+    let selected = MuscriptorVariant::SmallFp32;
+    let other = MuscriptorVariant::MediumInt4;
+    for model in [selected, other] {
+        std::fs::create_dir_all(ossia_backend::muscriptor::model_dir(home.path(), model)).unwrap();
+    }
+    let mut preferences = ossia_backend::preferences::load(home.path()).unwrap();
+    preferences.muscriptor_models = Some(vec![selected, other]);
+    ossia_backend::preferences::save(home.path(), &preferences).unwrap();
+    Manager::default()
+        .delete(home.path(), selected)
+        .await
+        .unwrap();
+    assert!(!ossia_backend::muscriptor::model_dir(home.path(), selected).exists());
+    assert!(ossia_backend::muscriptor::model_dir(home.path(), other).exists());
+    assert_eq!(
+        ossia_backend::preferences::load(home.path())
+            .unwrap()
+            .muscriptor_models(),
+        vec![other]
+    );
+}

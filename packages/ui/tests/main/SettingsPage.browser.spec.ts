@@ -7,7 +7,15 @@ test('about description keeps a consistent maximum width across fonts', async ({
   await mockManagement(page);
   await page.goto('/main.html');
   await page.getByRole('button', { name: '关于', exact: true }).click();
-  const description = page.locator('.about-page > .page-description');
+  const description = page.locator('.about-page .page-description');
+  await expect(description).toHaveText(
+    'Ossia 是面向音乐爱好者、学生、教师、创作者的开源 AI 原生乐谱制作软件，它可以让你的 AI Agent 具备强大的乐谱转换和编辑能力。',
+  );
+  const heading = page.getByRole('heading', { name: '关于 Ossia' });
+  expect(
+    (await description.boundingBox())!.y -
+      ((await heading.boundingBox())!.y + (await heading.boundingBox())!.height),
+  ).toBeLessThan(22);
   await description.evaluate((element) => {
     element.textContent = '说明内容 '.repeat(100);
   });
@@ -501,7 +509,8 @@ test('audio models can be enabled independently and download automatically', asy
   await small.click();
   await expect(small).toBeChecked();
   await expect(medium).toBeChecked();
-  await expect(page.getByRole('progressbar')).toHaveCount(2);
+  await expect(page.getByRole('progressbar', { name: '下载中…40%' })).toHaveCount(2);
+  await expect(page.getByText('下载中…40%', { exact: true })).toHaveCount(2);
   await small.click();
   await expect(small).not.toBeChecked();
   await expect(medium).toBeChecked();
@@ -520,6 +529,48 @@ test('audio models can be enabled independently and download automatically', asy
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     )
     .toBe(true);
+});
+
+test('audio settings keep their state while refreshing after navigation', async ({ page }) => {
+  await mockManagement(page);
+  await page.goto('/main.html');
+  await page.evaluate(() =>
+    (window as Window & { holdMuscriptorStatus?: () => void }).holdMuscriptorStatus?.(),
+  );
+  await page.getByRole('button', { name: '音频转谱', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as Window & { muscriptorStatusHeld?: () => boolean }).muscriptorStatusHeld?.(),
+      ),
+    )
+    .toBe(true);
+  const enabled = page.getByRole('switch', { name: '启用 MuScriptor 本地服务' });
+  await expect(enabled).toHaveCount(0);
+  await page.evaluate(() =>
+    (window as Window & { releaseMuscriptorStatus?: () => boolean }).releaseMuscriptorStatus?.(),
+  );
+  await enabled.click();
+  await expect(enabled).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Medium INT4' })).toBeChecked();
+  await page.getByRole('button', { name: '常规', exact: true }).click();
+  await page.evaluate(() =>
+    (window as Window & { holdMuscriptorStatus?: () => void }).holdMuscriptorStatus?.(),
+  );
+  await page.getByRole('button', { name: '音频转谱', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as Window & { muscriptorStatusHeld?: () => boolean }).muscriptorStatusHeld?.(),
+      ),
+    )
+    .toBe(true);
+  await expect(enabled).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Medium INT4' })).toBeChecked();
+  await page.evaluate(() =>
+    (window as Window & { releaseMuscriptorStatus?: () => boolean }).releaseMuscriptorStatus?.(),
+  );
+  await expect(enabled).toBeChecked();
 });
 
 test('an older model status response does not undo a model switch', async ({ page }) => {

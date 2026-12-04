@@ -384,8 +384,8 @@
     "zh": "检查与获取更新"
   },
   "updates.description": {
-    "en": "Check for updates and pick an update source under Settings → About (Ossia is optimized for mainland China; GitHub serves globally). After an update downloads, click Update to install it—quitting Ossia beforehand discards an uninstalled download. Beta and stable releases use separate update channels.",
-    "zh": "在“设置 → 关于”中可以检查更新，并按网络环境选择更新源（Ossia 源为中国大陆优化，GitHub 源供全球访问）。自动下载完成后仍需点击“更新”执行安装；若在安装前退出 Ossia，尚未安装的下载包会被丢弃。Beta 与稳定版使用独立更新通道。"
+    "en": "Check for updates and pick a download source under Settings → About for updates and model services (Ossia is optimized for mainland China; the official source is the default). After an update downloads, click Update to install it—quitting Ossia beforehand discards an uninstalled download. Beta and stable releases use separate update channels.",
+    "zh": "在“设置 → 关于”中可以检查更新，并选择更新和模型服务的下载源（Ossia 源为中国大陆优化，默认使用官方源）。自动下载完成后仍需点击“更新”执行安装；若在安装前退出 Ossia，尚未安装的下载包会被丢弃。Beta 与稳定版使用独立更新通道。"
   },
   "updates.settingsImageLink": {
     "en": "View full image: Update settings",
@@ -480,8 +480,8 @@
     "zh": "为什么检查不到新版本？"
   },
   "faq.updateAnswer": {
-    "en": "Check both the update source and channel under Settings → About. The stable channel does not receive beta releases.",
-    "zh": "请前往“设置 → 关于”核对更新源与更新通道。稳定版通道不会接收 beta 预发布版本。"
+    "en": "Check both the download source and update channel under Settings → About. The stable channel does not receive beta releases.",
+    "zh": "请前往“设置 → 关于”核对下载源与更新通道。稳定版通道不会接收 beta 预发布版本。"
   },
   "faq.backgroundQuestion": {
     "en": "Does Ossia keep running after I close its window?",

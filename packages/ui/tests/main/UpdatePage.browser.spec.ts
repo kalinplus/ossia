@@ -42,6 +42,7 @@ test('download failures remain visible and can be retried', async ({ page }) => 
   await page.goto('/main.html');
   await page.getByRole('button', { name: '关于', exact: true }).click();
   await expect(page.getByText('download: HTTP 403', { exact: true })).toBeVisible();
+  await expect(page.getByText('可在“设置 → 关于”切换下载源后重试。')).toBeVisible();
   await expect(page.getByRole('button', { name: '更新', exact: true })).toBeEnabled();
 });
 
@@ -49,37 +50,51 @@ test('About saves the update source and GitHub token', async ({ page }) => {
   await mockManagement(page);
   await page.goto('/main.html');
   await page.getByRole('button', { name: '关于', exact: true }).click();
-  await expect(page.locator('.about-page').getByRole('heading', { name: '更新' })).toHaveCount(0);
+  await expect(
+    page.locator('.about-page').getByRole('heading', { name: '更新', exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator('.about-page').getByText('数据目录')).toHaveCount(0);
-  const source = page.getByRole('group', { name: '更新源' });
+  const section = page.getByRole('region', { name: '更新与下载' });
+  const source = section.getByRole('group', { name: '下载源' });
+  await expect(
+    section.getByText(
+      '用于 Ossia 自身更新及模型下载。Ossia 源为中国大陆优化，官方源为 Github 和 Hugging Face。',
+    ),
+  ).toBeVisible();
+  await expect(section.getByText('无法更新或下载时尝试切换下载源。')).toBeVisible();
+  await expect(
+    section.locator('.setting-copy').filter({ hasText: '下载源' }).locator('br'),
+  ).toHaveCount(1);
+  await expect(section.getByRole('switch', { name: '自动下载更新' })).toBeVisible();
+  await expect(section.getByText('自动检查并下载 Ossia 自身更新包。')).toBeVisible();
+  await expect(section.getByRole('group', { name: '更新通道' })).toBeVisible();
   const tokenRow = page.locator('.update-token-row');
   const channel = page.getByRole('group', { name: '更新通道' });
   await expect(tokenRow).toHaveCount(0);
-  await expect(page.getByText('Ossia 源为中国大陆优化；GitHub 源全球可用。')).toBeVisible();
   await expect(source.getByRole('button', { name: 'Ossia' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await source.getByRole('button', { name: 'GitHub' }).click();
-  await expect(source.getByRole('button', { name: 'GitHub' })).toHaveAttribute(
+  await source.getByRole('button', { name: '官方源' }).click();
+  await expect(source.getByRole('button', { name: '官方源' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await expect(tokenRow).toBeVisible();
   expect((await source.boundingBox())!.y).toBeLessThan((await tokenRow.boundingBox())!.y);
-  expect((await tokenRow.boundingBox())!.y).toBeLessThan((await channel.boundingBox())!.y);
+  expect((await source.boundingBox())!.y).toBeLessThan((await channel.boundingBox())!.y);
   await page.getByLabel('GitHub Token').fill('github_pat_test');
   await page.locator('.update-token-row').getByRole('button', { name: '保存' }).click();
   await expect(page.getByText('••••••••test')).toBeVisible();
   await source.getByRole('button', { name: 'Ossia' }).click();
   await expect(tokenRow).toHaveCount(0);
-  await source.getByRole('button', { name: 'GitHub' }).click();
+  await source.getByRole('button', { name: '官方源' }).click();
   await expect(page.getByText('••••••••test')).toBeVisible();
   await page.getByRole('button', { name: '常规', exact: true }).click();
   await expect(page.getByRole('heading', { name: '常规', exact: true })).toBeVisible();
   await expect(page.getByLabel('GitHub Token')).toHaveCount(0);
   await page.getByRole('button', { name: '关于', exact: true }).click();
-  await expect(source.getByRole('button', { name: 'GitHub' })).toHaveAttribute(
+  await expect(source.getByRole('button', { name: '官方源' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -237,6 +252,12 @@ test('English release notes hide installation notes written in Chinese', async (
   await page.getByRole('button', { name: '常规', exact: true }).click();
   await page.locator('.settings-select').selectOption('en-US');
   await page.getByRole('button', { name: 'About', exact: true }).click();
+  const downloads = page.getByRole('region', { name: 'Updates and downloads' });
+  await expect(downloads.getByRole('button', { name: 'Official' })).toBeVisible();
+  await expect(
+    downloads.getByText('Used for Ossia updates and model downloads.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText('Automatically check for and download Ossia updates.')).toBeVisible();
   await page.locator('.update-notes-row').getByRole('button', { name: 'Open' }).click();
   const dialog = page.getByRole('dialog', { name: 'v0.2.0 release notes' });
 
@@ -489,13 +510,13 @@ test('cancels a download from About and enables changing its source', async ({ p
   });
   await page.goto('/main.html');
   await page.getByRole('button', { name: '关于', exact: true }).click();
-  const source = page.getByRole('group', { name: '更新源' });
-  await expect(source.getByRole('button', { name: 'GitHub' })).toBeDisabled();
+  const source = page.getByRole('group', { name: '下载源' });
+  await expect(source.getByRole('button', { name: '官方源' })).toBeDisabled();
   await expect(page.getByRole('button', { name: /正在下载… \d+%/ })).toBeDisabled();
   await page.getByRole('button', { name: '取消', exact: true }).click();
-  await expect(source.getByRole('button', { name: 'GitHub' })).toBeEnabled();
-  await source.getByRole('button', { name: 'GitHub' }).click();
-  await expect(source.getByRole('button', { name: 'GitHub' })).toHaveAttribute(
+  await expect(source.getByRole('button', { name: '官方源' })).toBeEnabled();
+  await source.getByRole('button', { name: '官方源' }).click();
+  await expect(source.getByRole('button', { name: '官方源' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );

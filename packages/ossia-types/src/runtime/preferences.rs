@@ -85,7 +85,7 @@ pub struct UiPreferences {
     pub lan_access: bool,
     #[serde(default = "default_auto_download")]
     pub auto_download: bool,
-    #[serde(default)]
+    #[serde(default = "legacy_update_source")]
     pub update_source: UpdateSource,
     #[serde(default)]
     pub update_channel: UpdateChannelPreference,
@@ -134,6 +134,10 @@ fn default_storage_auto_cleanup() -> bool {
     true
 }
 
+fn legacy_update_source() -> UpdateSource {
+    UpdateSource::Ossia
+}
+
 fn default_auto_download() -> bool {
     true
 }
@@ -149,7 +153,7 @@ impl Default for UiPreferences {
             storage_auto_cleanup: true,
             lan_access: false,
             auto_download: true,
-            update_source: UpdateSource::Ossia,
+            update_source: UpdateSource::Github,
             update_channel: UpdateChannelPreference::Auto,
             github_token: None,
             ossia_omr_provider: OssiaOmrProvider::Custom,

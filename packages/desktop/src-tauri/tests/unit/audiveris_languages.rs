@@ -95,3 +95,33 @@ async fn cancelled_update_keeps_existing_file() {
     );
     assert_eq!(fs::read(path).unwrap(), b"old data");
 }
+#[test]
+fn delete_removes_only_the_selected_language_and_disables_it() {
+    let home = tempfile::tempdir().unwrap();
+    let directory = home.path().join("omr/tessdata");
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(
+        ocr_data::path(home.path(), AudiverisLanguage::Eng),
+        b"english",
+    )
+    .unwrap();
+    std::fs::write(
+        ocr_data::path(home.path(), AudiverisLanguage::ChiSim),
+        b"chinese",
+    )
+    .unwrap();
+    let mut preferences = ossia_backend::preferences::load(home.path()).unwrap();
+    preferences.audiveris_languages = vec![AudiverisLanguage::Eng, AudiverisLanguage::ChiSim];
+    ossia_backend::preferences::save(home.path(), &preferences).unwrap();
+    AudiverisLanguageManager::default()
+        .delete(home.path(), AudiverisLanguage::Eng)
+        .unwrap();
+    assert!(!ocr_data::path(home.path(), AudiverisLanguage::Eng).exists());
+    assert!(ocr_data::path(home.path(), AudiverisLanguage::ChiSim).exists());
+    assert_eq!(
+        ossia_backend::preferences::load(home.path())
+            .unwrap()
+            .audiveris_languages,
+        vec![AudiverisLanguage::ChiSim]
+    );
+}

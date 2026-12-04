@@ -22,9 +22,12 @@ import type {
   AgentProblem,
   AgentsMutation,
   AgentsSnapshot,
+  AudiverisInstallStatus,
+  AudiverisLanguageStatus,
   ManagementPreferences,
   ManagementPreferencesChange,
   ManagementSnapshot,
+  MuscriptorInstallStatus,
   OssiaOmrProvider,
   OssiaOmrSettingsChange,
   StartupAction,
@@ -73,6 +76,9 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
       : 'agents';
   });
   const [state, setState] = useState<ManagementSnapshot | null>(null);
+  const [muscriptorStatus, setMuscriptorStatus] = useState<MuscriptorInstallStatus | null>(null);
+  const [audiverisStatus, setAudiverisStatus] = useState<AudiverisInstallStatus | null>(null);
+  const [audiverisLanguages, setAudiverisLanguages] = useState<AudiverisLanguageStatus[]>([]);
   const serviceDialog = useRef<HTMLDialogElement>(null);
   const [openingDirectory, setOpeningDirectory] = useState(false);
   const [pendingAgents, setPendingAgents] = useState<string[]>([]);
@@ -767,6 +773,10 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
               native={native}
               preferences={preferences}
               busy={preferencesBusy}
+              installStatus={audiverisStatus}
+              setInstallStatus={setAudiverisStatus}
+              languages={audiverisLanguages}
+              setLanguages={setAudiverisLanguages}
               onOssiaOmrSave={saveOssiaOmrSettings}
               onOssiaOmrClearToken={clearOssiaOmrToken}
               notify={notify}
@@ -775,7 +785,14 @@ export function MainContent({ native, preferences, setPreferences, notify }: Mai
               }
             />
           )}
-          {page === 'audio' && <AudioSettingsPage native={native} notify={notify} />}
+          {page === 'audio' && (
+            <AudioSettingsPage
+              native={native}
+              notify={notify}
+              status={muscriptorStatus}
+              setStatus={setMuscriptorStatus}
+            />
+          )}
           {page === 'general' && (
             <SettingsPage
               native={native}

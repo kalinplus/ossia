@@ -103,6 +103,24 @@ impl Manager {
         }
     }
 
+    pub async fn delete(&self, home: &Path, model: MuscriptorVariant) -> Result<()> {
+        self.cancel(model);
+        let _install_guard = install_lock(model).lock().await;
+        let _preferences_guard = ossia_backend::preferences::lock(home)?;
+        self.cancel(model);
+        let mut preferences = ossia_backend::preferences::load(home)?;
+        let mut models = preferences.muscriptor_models();
+        models.retain(|item| *item != model);
+        preferences.muscriptor_models = Some(models);
+        ossia_backend::preferences::save(home, &preferences)?;
+        let path = ossia_backend::muscriptor::model_dir(home, model);
+        match fs::remove_dir_all(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(failure(error)),
+        }
+    }
+
     pub fn reinstall(&self, home: std::path::PathBuf, model: MuscriptorVariant) {
         self.cancel(model);
         if !ossia_backend::muscriptor::supported() {
@@ -116,8 +134,15 @@ impl Manager {
         state.downloading = true;
         state.waiting = true;
         drop(state);
+        let source = ossia_backend::preferences::load(&home).map(|p| p.update_source);
         tauri::async_runtime::spawn(async move {
-            let result = install(&home, receiver, inner.clone(), generation, model).await;
+            let result = match source {
+                Ok(source) => {
+                    install_from_source(&home, receiver, inner.clone(), generation, model, source)
+                        .await
+                }
+                Err(error) => Err(error),
+            };
             finish_install(&home, &inner, generation, model, result);
         });
     }
@@ -165,17 +190,27 @@ fn failure(error: impl std::fmt::Display) -> AppError {
     AppError::new(ErrorCode::StorageError, error.to_string())
 }
 
-async fn install(
+async fn install_from_source(
     home: &Path,
     cancelled: tokio::sync::watch::Receiver<bool>,
     inner: Arc<Mutex<State>>,
     generation: u64,
     variant: MuscriptorVariant,
+    source: ossia_types::UpdateSource,
 ) -> Result<()> {
     let model = ossia_backend::muscriptor::model(variant);
     let base = format!(
         "https://huggingface.co/{}/resolve/{}/{}",
         model.repository, model.revision, model.directory
+    );
+    let base = crate::download_source::url(
+        source,
+        base.trim_end_matches('/'),
+        format!(
+            "muscriptor/{}/{}/{}",
+            model.repository, model.revision, model.directory
+        )
+        .trim_end_matches('/'),
     );
     install_from(
         home,
@@ -186,6 +221,25 @@ async fn install(
         model.files,
         variant,
         |path: &Path| File::create(path),
+    )
+    .await
+}
+
+#[cfg(test)]
+async fn install(
+    home: &Path,
+    cancelled: tokio::sync::watch::Receiver<bool>,
+    inner: Arc<Mutex<State>>,
+    generation: u64,
+    variant: MuscriptorVariant,
+) -> Result<()> {
+    install_from_source(
+        home,
+        cancelled,
+        inner,
+        generation,
+        variant,
+        ossia_types::UpdateSource::Github,
     )
     .await
 }

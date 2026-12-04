@@ -166,15 +166,17 @@ export function AboutPage({
       <div className="about-mark">
         <img src={icon} alt="" />
       </div>
-      <h1 id="about-title">{t('aboutTitle')}</h1>
-      <p className="page-description">{t('aboutBody')}</p>
+      <div className="page-intro">
+        <h1 id="about-title">{t('aboutTitle')}</h1>
+        <p className="page-description">{t('aboutBody')}</p>
+      </div>
       <div className="settings-list about-list">
         <div className="settings-row">
           <div className="setting-copy">
             <span className="setting-label">{t('version')}</span>
             {update?.state === 'error' && update.error && (
               <span className="setting-note">
-                {t('updateFailed')}: <span>{update.error}</span>
+                {t('updateFailed')}: <span>{update.error}</span> {t('downloadSourceRetry')}
               </span>
             )}
             {debug && (
@@ -228,133 +230,6 @@ export function AboutPage({
           </button>
         </div>
         <div className="settings-row">
-          <div className="setting-copy">
-            <span className="setting-label">{t('updateAutoDownload')}</span>
-          </div>
-          <button
-            className="switch"
-            type="button"
-            role="switch"
-            aria-label={t('updateAutoDownload')}
-            aria-checked={preferences?.autoDownload ?? true}
-            disabled={!native || !preferences || preferencesBusy}
-            onClick={() => onAutoDownload(!(preferences?.autoDownload ?? true))}
-          >
-            <span />
-          </button>
-        </div>
-        {SHOW_UPDATE_FEED_SETTINGS && (
-          <>
-            <div className="settings-row">
-              <div className="setting-copy">
-                <span className="setting-label">{t('updateFeedSource')}</span>
-                <span className="setting-note">{t('updateFeedSourceDescription')}</span>
-              </div>
-              <Segmented
-                ariaLabel={t('updateFeedSource')}
-                value={preferences?.updateSource ?? 'ossia'}
-                disabled={!native || !preferences || preferencesBusy || busy}
-                compact
-                options={[
-                  { value: 'ossia', label: 'Ossia' },
-                  { value: 'github', label: 'GitHub' },
-                ]}
-                onChange={(value) => onSource(value as UpdateSource)}
-              />
-            </div>
-            {preferences?.updateSource === 'github' && (
-              <div className="settings-row github-token-row update-token-row">
-                <div className="setting-copy">
-                  <div className="github-token-heading">
-                    <label className="setting-label" htmlFor="update-github-token">
-                      {t('githubToken')}
-                    </label>
-                    <button
-                      className="github-token-link"
-                      type="button"
-                      aria-label={t('githubTokenCreate')}
-                      title={t('githubTokenCreate')}
-                      onClick={() =>
-                        onOpenExternal('https://github.com/settings/personal-access-tokens/new')
-                      }
-                    >
-                      <ExternalLink aria-hidden="true" />
-                    </button>
-                  </div>
-                  <span className="setting-note">{t('githubTokenDescription')}</span>
-                </div>
-                <div className="github-token-control">
-                  {preferences?.githubTokenMasked ? (
-                    <div className="github-token-configured">
-                      <code className="github-token-masked">{preferences.githubTokenMasked}</code>
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={!native || tokenBusy}
-                        onClick={() => void saveToken(null)}
-                      >
-                        {tokenAction === 'remove' ? t('githubTokenRemoving') : t('remove')}
-                      </button>
-                    </div>
-                  ) : (
-                    <form
-                      className="github-token-form"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void saveToken(token);
-                      }}
-                    >
-                      <input
-                        className="github-token-input"
-                        id="update-github-token"
-                        type="password"
-                        autoComplete="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        disabled={!native || !preferences || tokenBusy}
-                        value={token}
-                        onChange={(event) => {
-                          setToken(event.target.value);
-                          setTokenError('');
-                        }}
-                      />
-                      <button
-                        className="secondary-button"
-                        type="submit"
-                        disabled={!native || !preferences || tokenBusy}
-                      >
-                        {tokenAction === 'save' ? t('githubTokenSaving') : t('save')}
-                      </button>
-                    </form>
-                  )}
-                  {tokenError && (
-                    <p className="github-token-error" role="alert">
-                      {tokenError}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        )}
-        <div className="settings-row">
-          <div className="setting-copy">
-            <span className="setting-label">{t('updateChannel')}</span>
-            <span className="setting-note">{t('updateChannelDescription')}</span>
-          </div>
-          <Segmented
-            ariaLabel={t('updateChannel')}
-            value={preferences?.updateChannel ?? 'stable'}
-            disabled={!native || !preferences || preferencesBusy || busy}
-            compact
-            options={[
-              { value: 'stable', label: t('updateChannelStable') },
-              { value: 'beta', label: t('updateChannelBeta') },
-            ]}
-            onChange={(value) => onChannel(value as UpdateChannel)}
-          />
-        </div>
-        <div className="settings-row">
           <span className="setting-label">{t('community')}</span>
           <button
             className="text-button"
@@ -369,6 +244,145 @@ export function AboutPage({
           </button>
         </div>
       </div>
+      <section className="settings-group" aria-labelledby="updates-downloads-title">
+        <h2 className="settings-group-title" id="updates-downloads-title">
+          {t('updatesAndDownloads')}
+        </h2>
+        <div className="settings-list">
+          <div className="settings-row">
+            <div className="setting-copy">
+              <span className="setting-label">{t('updateAutoDownload')}</span>
+              <span className="setting-note">{t('updateAutoDownloadDescription')}</span>
+            </div>
+            <button
+              className="switch"
+              type="button"
+              role="switch"
+              aria-label={t('updateAutoDownload')}
+              aria-checked={preferences?.autoDownload ?? true}
+              disabled={!native || !preferences || preferencesBusy}
+              onClick={() => onAutoDownload(!(preferences?.autoDownload ?? true))}
+            >
+              <span />
+            </button>
+          </div>
+          {SHOW_UPDATE_FEED_SETTINGS && (
+            <>
+              <div className="settings-row">
+                <div className="setting-copy">
+                  <span className="setting-label">{t('updateFeedSource')}</span>
+                  <span className="setting-note">
+                    {t('updateFeedSourceDescription')}
+                    <br />
+                    {t('updateFeedSourceSwitchHint')}
+                  </span>
+                </div>
+                <Segmented
+                  ariaLabel={t('updateFeedSource')}
+                  value={preferences?.updateSource ?? 'github'}
+                  disabled={!native || !preferences || preferencesBusy || busy}
+                  compact
+                  options={[
+                    { value: 'ossia', label: 'Ossia' },
+                    { value: 'github', label: t('downloadSourceUpstream') },
+                  ]}
+                  onChange={(value) => onSource(value as UpdateSource)}
+                />
+              </div>
+              {preferences?.updateSource === 'github' && (
+                <div className="settings-row github-token-row update-token-row">
+                  <div className="setting-copy">
+                    <div className="github-token-heading">
+                      <label className="setting-label" htmlFor="update-github-token">
+                        {t('githubToken')}
+                      </label>
+                      <button
+                        className="github-token-link"
+                        type="button"
+                        aria-label={t('githubTokenCreate')}
+                        title={t('githubTokenCreate')}
+                        onClick={() =>
+                          onOpenExternal('https://github.com/settings/personal-access-tokens/new')
+                        }
+                      >
+                        <ExternalLink aria-hidden="true" />
+                      </button>
+                    </div>
+                    <span className="setting-note">{t('githubTokenDescription')}</span>
+                  </div>
+                  <div className="github-token-control">
+                    {preferences?.githubTokenMasked ? (
+                      <div className="github-token-configured">
+                        <code className="github-token-masked">{preferences.githubTokenMasked}</code>
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          disabled={!native || tokenBusy}
+                          onClick={() => void saveToken(null)}
+                        >
+                          {tokenAction === 'remove' ? t('githubTokenRemoving') : t('remove')}
+                        </button>
+                      </div>
+                    ) : (
+                      <form
+                        className="github-token-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void saveToken(token);
+                        }}
+                      >
+                        <input
+                          className="github-token-input"
+                          id="update-github-token"
+                          type="password"
+                          autoComplete="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
+                          disabled={!native || !preferences || tokenBusy}
+                          value={token}
+                          onChange={(event) => {
+                            setToken(event.target.value);
+                            setTokenError('');
+                          }}
+                        />
+                        <button
+                          className="secondary-button"
+                          type="submit"
+                          disabled={!native || !preferences || tokenBusy}
+                        >
+                          {tokenAction === 'save' ? t('githubTokenSaving') : t('save')}
+                        </button>
+                      </form>
+                    )}
+                    {tokenError && (
+                      <p className="github-token-error" role="alert">
+                        {tokenError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          <div className="settings-row">
+            <div className="setting-copy">
+              <span className="setting-label">{t('updateChannel')}</span>
+              <span className="setting-note">{t('updateChannelDescription')}</span>
+            </div>
+            <Segmented
+              ariaLabel={t('updateChannel')}
+              value={preferences?.updateChannel ?? 'stable'}
+              disabled={!native || !preferences || preferencesBusy || busy}
+              compact
+              options={[
+                { value: 'stable', label: t('updateChannelStable') },
+                { value: 'beta', label: t('updateChannelBeta') },
+              ]}
+              onChange={(value) => onChannel(value as UpdateChannel)}
+            />
+          </div>
+        </div>
+      </section>
       {notes && (
         <UpdateNotesDialog
           notes={notes}

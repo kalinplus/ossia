@@ -78,6 +78,29 @@ impl AudiverisInstallManager {
         self.start(home, true, true);
     }
 
+    pub async fn delete(&self, home: &Path) -> Result<()> {
+        self.set_enabled(home.to_path_buf(), false);
+        #[cfg(any(
+            target_os = "macos",
+            all(target_os = "windows", target_arch = "x86_64")
+        ))]
+        let _install_guard = INSTALL_LOCK.lock().await;
+        let _guard = ossia_backend::preferences::lock(home)?;
+        self.set_enabled(home.to_path_buf(), false);
+        let mut preferences = ossia_backend::preferences::load(home)?;
+        preferences.audiveris_enabled = false;
+        ossia_backend::preferences::save(home, &preferences)?;
+        for version in ossia_backend::audiveris::VERSIONS {
+            let path = home.join("omr/audiveris").join(version);
+            match std::fs::remove_dir_all(path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(failure(error)),
+            }
+        }
+        Ok(())
+    }
+
     fn start(&self, home: std::path::PathBuf, enabled: bool, update: bool) {
         let mut state = self.inner.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(cancel) = state.cancel.take() {
@@ -101,18 +124,24 @@ impl AudiverisInstallManager {
         state.cancel = Some(cancel);
         state.downloading = true;
         let inner = self.inner.clone();
+        let source = ossia_backend::preferences::load(&home).map(|p| p.update_source);
         tauri::async_runtime::spawn(async move {
             #[cfg(any(
                 target_os = "macos",
                 all(target_os = "windows", target_arch = "x86_64")
             ))]
-            let result = install(&home, receiver, inner.clone(), generation).await;
+            let result = match source {
+                Ok(source) => {
+                    install_from_source(&home, receiver, inner.clone(), generation, source).await
+                }
+                Err(error) => Err(error),
+            };
             #[cfg(not(any(
                 target_os = "macos",
                 all(target_os = "windows", target_arch = "x86_64")
             )))]
             let result: Result<()> = {
-                let _ = receiver;
+                let _ = (receiver, source);
                 Err(failure("Unsupported platform"))
             };
             finish_install(&home, &inner, generation, result, !update);
@@ -160,11 +189,12 @@ fn finish_install(
     target_os = "macos",
     all(target_os = "windows", target_arch = "x86_64")
 ))]
-async fn install(
+async fn install_from_source(
     home: &Path,
     mut cancelled: tokio::sync::watch::Receiver<bool>,
     inner: Arc<Mutex<Inner>>,
     generation: u64,
+    source: ossia_types::UpdateSource,
 ) -> Result<()> {
     let _guard = tokio::select! {
         guard = INSTALL_LOCK.lock() => guard,
@@ -179,25 +209,17 @@ async fn install(
         return Ok(());
     }
     #[cfg(target_os = "macos")]
-    let (asset, expected, total) = match std::env::consts::ARCH {
-        "aarch64" => (
-            "macosx-arm64.dmg",
-            "17491af8b6d40153b031dd1f0815e37213f0999ef23f10586af46706e59b2eb6",
-            84_929_243u64,
-        ),
-        "x86_64" => (
-            "macosx-x86_64.dmg",
-            "11794424c6f1698617836a77d2c5818c46405a3fe7388281c623c4e383fa33cb",
-            87_065_977u64,
-        ),
+    let platform_asset = match std::env::consts::ARCH {
+        "aarch64" => "macosx-arm64.dmg",
+        "x86_64" => "macosx-x86_64.dmg",
         _ => return Err(failure("Unsupported macOS architecture")),
     };
     #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-    let (asset, expected, total) = (
-        "windows-x86_64.msi",
-        "ac221b0d39a90e32b7f43dbf9f5d5a45ff8b5424076af21b65278955688dac71",
-        85_062_430u64,
-    );
+    let platform_asset = "windows-x86_64.msi";
+    let &(asset, total, expected) = ossia_backend::audiveris::INSTALLERS
+        .iter()
+        .find(|(name, _, _)| *name == platform_asset)
+        .ok_or_else(|| failure("Unsupported Audiveris installer"))?;
     #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
     let home = dunce::simplified(home);
     let root = home.join("omr").join("audiveris");
@@ -209,7 +231,10 @@ async fn install(
     let version = ossia_backend::audiveris::TARGET_VERSION;
     let asset = format!("Audiveris-{version}-{asset}");
     let package = stage.path().join(&asset);
-    let url = format!("https://github.com/Audiveris/audiveris/releases/download/{version}/{asset}");
+    let upstream =
+        format!("https://github.com/Audiveris/audiveris/releases/download/{version}/{asset}");
+    let url =
+        crate::download_source::url(source, &upstream, &format!("audiveris/{version}/{asset}"));
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(600))
         .build()
@@ -255,6 +280,29 @@ async fn install(
     tauri::async_runtime::spawn_blocking(move || unpack(stage, &root, cancelled, inner, generation))
         .await
         .map_err(failure)?
+}
+
+#[cfg(all(
+    test,
+    any(
+        target_os = "macos",
+        all(target_os = "windows", target_arch = "x86_64")
+    )
+))]
+async fn install(
+    home: &Path,
+    cancelled: tokio::sync::watch::Receiver<bool>,
+    inner: Arc<Mutex<Inner>>,
+    generation: u64,
+) -> Result<()> {
+    install_from_source(
+        home,
+        cancelled,
+        inner,
+        generation,
+        ossia_types::UpdateSource::Github,
+    )
+    .await
 }
 
 #[cfg(target_os = "macos")]
@@ -557,6 +605,34 @@ mod windows_tests {
 #[cfg(test)]
 mod update_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn delete_disables_audiveris_and_preserves_ocr_data() {
+        let home = tempfile::tempdir().unwrap();
+        let version = home
+            .path()
+            .join("omr/audiveris")
+            .join(ossia_backend::audiveris::TARGET_VERSION);
+        std::fs::create_dir_all(&version).unwrap();
+        std::fs::write(version.join("installed"), b"test").unwrap();
+        let ocr = home.path().join("omr/tessdata/eng.traineddata");
+        std::fs::create_dir_all(ocr.parent().unwrap()).unwrap();
+        std::fs::write(&ocr, b"data").unwrap();
+        let mut preferences = ossia_backend::preferences::load(home.path()).unwrap();
+        preferences.audiveris_enabled = true;
+        ossia_backend::preferences::save(home.path(), &preferences).unwrap();
+        AudiverisInstallManager::default()
+            .delete(home.path())
+            .await
+            .unwrap();
+        assert!(!version.exists());
+        assert!(ocr.exists());
+        assert!(
+            !ossia_backend::preferences::load(home.path())
+                .unwrap()
+                .audiveris_enabled
+        );
+    }
 
     #[test]
     fn failed_update_keeps_enabled_preference() {

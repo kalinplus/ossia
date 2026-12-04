@@ -10,6 +10,42 @@ async function openRecognition(page: Page) {
   await page.getByRole('button', { name: '乐谱识别' }).click();
 }
 
+test('keeps language settings visible while refreshing after navigation', async ({ page }) => {
+  await openRecognition(page);
+  await page.getByRole('switch', { name: '启用 Audiveris 本地服务' }).click();
+  await expect(page.getByRole('switch', { name: '英文识别' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: '简体中文识别' })).toBeVisible();
+  await page.getByRole('button', { name: '音频转谱' }).click();
+  await page.evaluate(() => {
+    type Bridge = { invoke: (command: string, args?: unknown) => Promise<unknown> };
+    const bridge = (window as unknown as { __TAURI_INTERNALS__: Bridge }).__TAURI_INTERNALS__;
+    const original = bridge.invoke;
+    const gate = new Promise<void>((resolve) => {
+      (window as unknown as { releaseLanguages: () => void }).releaseLanguages = resolve;
+    });
+    bridge.invoke = async (command, args) => {
+      if (command === 'management_audiveris_languages_status') {
+        await gate;
+        const languages = (await original(command, args)) as Array<Record<string, unknown>>;
+        return languages.map((language) =>
+          language.language === 'eng' ? { ...language, enabled: true } : language,
+        );
+      }
+      return original(command, args);
+    };
+  });
+  await page.getByRole('button', { name: '乐谱识别' }).click();
+  await expect(page.getByRole('switch', { name: '英文识别' })).toBeVisible({ timeout: 1000 });
+  await expect(page.getByRole('switch', { name: '简体中文识别' })).toBeVisible();
+  await page.evaluate(() =>
+    (window as unknown as { releaseLanguages: () => void }).releaseLanguages(),
+  );
+  await expect(page.getByRole('switch', { name: '英文识别' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+});
+
 for (const target of ['audiveris', 'eng', 'chi_sim'] as const) {
   test(`${target} download error is shown once in a toast`, async ({ page }, testInfo) => {
     await openRecognition(page);
@@ -51,6 +87,7 @@ for (const target of ['audiveris', 'eng', 'chi_sim'] as const) {
         ? 'Audiveris download checksum mismatch'
         : 'Language data checksum mismatch',
     );
+    await expect(toast).toContainText('可在“设置 → 关于”切换下载源后重试。');
     if (target === 'audiveris') {
       await expect(page.getByRole('switch', { name: '启用 Audiveris 本地服务' })).toHaveAttribute(
         'aria-checked',

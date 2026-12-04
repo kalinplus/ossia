@@ -6,6 +6,7 @@ import type { ToastKind } from '../../components/Toast.tsx';
 import { describe } from '../../errors.ts';
 import type { MuscriptorInstallStatus, MuscriptorVariant } from '../../generated/protocol.ts';
 import { useI18n } from '../../i18n.tsx';
+import { DeleteDownloadButton } from './DeleteDownloadButton.tsx';
 
 const projectUrl = 'https://github.com/muscriptor/muscriptor';
 const models: { id: MuscriptorVariant; label: string; size: string; source: string }[] = [
@@ -32,17 +33,28 @@ const models: { id: MuscriptorVariant; label: string; size: string; source: stri
 export function AudioSettingsPage({
   native,
   notify,
+  status,
+  setStatus,
 }: {
   native: boolean;
   notify: (message: string, kind?: ToastKind) => void;
+  status: MuscriptorInstallStatus | null;
+  setStatus: (status: MuscriptorInstallStatus) => void;
 }) {
   const { t } = useI18n();
-  const [status, setStatus] = useState<MuscriptorInstallStatus | null>(null);
+  const mounted = useRef(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const statusRequest = useRef(0);
   const lastError = useRef<string | null>(null);
   const lastModelErrors = useRef<Partial<Record<MuscriptorVariant, string | null>>>({});
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!native) return;
@@ -71,7 +83,7 @@ export function AudioSettingsPage({
       active = false;
       window.clearInterval(timer);
     };
-  }, [native, notify]);
+  }, [native, notify, setStatus]);
 
   useEffect(() => {
     if (!status) return;
@@ -83,7 +95,7 @@ export function AudioSettingsPage({
       }
       lastModelErrors.current[model.model] = model.error;
     }
-    if (errors.length) notify(errors.join('；'), 'error');
+    if (errors.length) notify(`${errors.join('；')} ${t('downloadSourceRetry')}`, 'error');
   }, [status, notify, t]);
 
   async function setEnabled(enabled: boolean) {
@@ -92,7 +104,8 @@ export function AudioSettingsPage({
     setBusy(true);
     try {
       await invoke('management_muscriptor_set_enabled', { enabled });
-      setStatus(await invoke<MuscriptorInstallStatus>('management_muscriptor_status'));
+      const value = await invoke<MuscriptorInstallStatus>('management_muscriptor_status');
+      if (mounted.current) setStatus(value);
     } catch (error) {
       notify(describe(error), 'error');
     } finally {
@@ -108,7 +121,24 @@ export function AudioSettingsPage({
     setBusy(true);
     try {
       await invoke('management_muscriptor_set_model', { model, enabled });
-      setStatus(await invoke<MuscriptorInstallStatus>('management_muscriptor_status'));
+      const value = await invoke<MuscriptorInstallStatus>('management_muscriptor_status');
+      if (mounted.current) setStatus(value);
+    } catch (error) {
+      notify(describe(error), 'error');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function deleteModel(model: MuscriptorVariant) {
+    busyRef.current = true;
+    statusRequest.current++;
+    setBusy(true);
+    try {
+      await invoke('management_muscriptor_delete', { model });
+      const value = await invoke<MuscriptorInstallStatus>('management_muscriptor_status');
+      if (mounted.current) setStatus(value);
     } catch (error) {
       notify(describe(error), 'error');
     } finally {
@@ -154,30 +184,36 @@ export function AudioSettingsPage({
                 </span>
                 <span className="setting-note" id="muscriptor-description">
                   {t('audioModelDescription')}
+                  <br />
+                  {t('audioCommunityDescription')}
                 </span>
                 {status && !status.supported && (
                   <span className="setting-note">{t('audioUnsupported')}</span>
                 )}
               </div>
               <div className="omr-install-control">
-                <button
-                  className="switch"
-                  type="button"
-                  role="switch"
-                  aria-labelledby="muscriptor-label"
-                  aria-describedby="muscriptor-description"
-                  aria-checked={status?.enabled ?? false}
-                  disabled={!native || busy || !status?.supported}
-                  onClick={() => void setEnabled(!status?.enabled)}
-                >
-                  <span />
-                </button>
+                {native && !status ? (
+                  <span className="setting-note">{t('loading')}</span>
+                ) : (
+                  <button
+                    className="switch"
+                    type="button"
+                    role="switch"
+                    aria-labelledby="muscriptor-label"
+                    aria-describedby="muscriptor-description"
+                    aria-checked={status?.enabled ?? false}
+                    disabled={!native || busy || !status?.supported}
+                    onClick={() => void setEnabled(!status?.enabled)}
+                  >
+                    <span />
+                  </button>
+                )}
               </div>
             </div>
-            {status?.enabled &&
+            {status &&
               models.map((model) => {
                 const state = status.models.find((entry) => entry.model === model.id);
-                if (!state) return null;
+                if (!state || (!status.enabled && !state.installed)) return null;
                 const id = `muscriptor-${model.id}`;
                 return (
                   <div className="settings-row" key={model.id}>
@@ -229,8 +265,15 @@ export function AudioSettingsPage({
                           aria-valuemax={100}
                           aria-valuenow={state.progress}
                         >
-                          {state.progress}%
+                          {t('audioDownloading', { percent: state.progress })}
                         </span>
+                      )}
+                      {state.installed && (
+                        <DeleteDownloadButton
+                          label={model.label}
+                          disabled={!native || busy || state.downloading}
+                          onDelete={() => void deleteModel(model.id)}
+                        />
                       )}
                       <button
                         className="switch"
@@ -239,7 +282,7 @@ export function AudioSettingsPage({
                         aria-labelledby={id}
                         aria-describedby={`${id}-description ${id}-license`}
                         aria-checked={state.enabled}
-                        disabled={!native || busy || !status.supported}
+                        disabled={!native || busy || !status.supported || !status.enabled}
                         onClick={() => void setModel(model.id, !state.enabled)}
                       >
                         <span />

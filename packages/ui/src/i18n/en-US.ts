@@ -387,7 +387,11 @@ export const enUS = {
   audioDescription:
     'Audio transcription models convert audio to MIDI, which the agent can then arrange into a readable score. You can configure multiple models, and the agent will automatically use them.',
   audioModelDescription:
-    'MuScriptor is an open-source multi-instrument audio transcription model licensed under CC BY-NC 4.0 for non-commercial use. The models below are provided by the community. Review the selected model’s license and conditions before downloading and use.',
+    'MuScriptor is an open-source multi-instrument audio transcription model licensed under CC BY-NC 4.0 for non-commercial use.',
+  audioCommunityDescription:
+    'The models below are provided by the community. Review the selected model’s license and conditions before downloading and use.',
+  deleteDownload: 'Delete',
+  confirmShort: 'Confirm ?',
   audioDownloadSize: 'Additional download: {size}',
   audioModelSize: 'Model size: {size}',
   audioProjectWebsite: 'View MuScriptor on GitHub',
@@ -398,7 +402,7 @@ export const enUS = {
   audioSourceWebsite: 'View model source',
   audioModelOptionInstalled: '{model} (installed)',
   audioUnsupported: 'This platform has not been verified and cannot install the model yet.',
-  audioDownloading: 'Downloading: {percent}%',
+  audioDownloading: 'Downloading…{percent}%',
   audioDownload: 'Download',
   audioCancelDownload: 'Cancel download',
   audioReinstall: 'Download again',
@@ -552,7 +556,8 @@ export const enUS = {
   launchAtLoginDebug: 'Development builds cannot launch at login.',
   closeToTrayNote: 'Closing the window hides it to the system tray.',
   quitStopsRuntime: 'Quit Ossia from the tray to stop the local service and its tasks.',
-  aboutBody: 'Ossia is an AI-native score editor that helps you edit, create, and share scores.',
+  aboutBody:
+    'Ossia is open-source, AI-native music notation software for music enthusiasts, students, teachers, and creators. It gives your AI agent powerful score conversion and editing capabilities.',
   updateCheck: 'Check for updates',
   updateAction: 'Update',
   updateIdle: 'Not checked yet',
@@ -568,14 +573,19 @@ export const enUS = {
   updateFailed: 'Update failed',
   updateTokenRequired: 'GitHub token required',
   updateAutoDownload: 'Download updates automatically',
+  updateAutoDownloadDescription: 'Automatically check for and download Ossia updates.',
+  updatesAndDownloads: 'Updates and downloads',
   updateDebugDownload: 'Download and verify',
   updateDebugReady: 'Downloaded and verified',
   updateChannel: 'Update channel',
   updateChannelDescription:
     'Stable does not install beta releases; Beta installs both beta and stable releases.',
-  updateFeedSource: 'Update source',
+  downloadSourceRetry: 'Switch the download source under Settings → About and retry.',
+  updateFeedSource: 'Download source',
+  downloadSourceUpstream: 'Official',
   updateFeedSourceDescription:
-    'The Ossia source is optimized for mainland China; the GitHub source is available worldwide.',
+    'Used for Ossia updates and model downloads. The Ossia source is optimized for mainland China; the official source uses GitHub and Hugging Face.',
+  updateFeedSourceSwitchHint: 'If an update or download fails, try switching sources.',
   updateChannelStable: 'Stable',
   updateChannelBeta: 'Beta',
   updateNotes: 'Release notes',

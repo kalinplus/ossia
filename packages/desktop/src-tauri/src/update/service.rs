@@ -38,8 +38,6 @@ struct Staged {
     version: String,
 }
 
-const OSSIA_UPDATE_FEED: &str = "https://ossia-releases.maisow.com";
-
 #[derive(Clone)]
 pub struct UpdateService {
     snapshot: Arc<Mutex<UpdateSnapshot>>,
@@ -69,7 +67,7 @@ impl UpdateService {
             Endpoints {
                 github_base: Arc::from(github::API_BASE),
                 github_repository: Arc::from(github::REPOSITORY),
-                ossia_base: Arc::from(OSSIA_UPDATE_FEED),
+                ossia_base: Arc::from(crate::download_source::OSSIA_SOURCE),
             },
             version::build_stamp(),
             notes_path,
@@ -127,7 +125,7 @@ impl UpdateService {
                 state: UpdateState::Idle,
                 is_debug_build: debug_build,
                 current: build.to_string(),
-                source: UpdateSource::Ossia,
+                source: UpdateSource::Github,
                 channel,
                 latest: None,
                 error: None,

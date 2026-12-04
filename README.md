@@ -151,10 +151,10 @@ Ossia stores your score library, imported originals, and version history locally
 
 ### Updates
 
-Under **Settings → About**, you can enable automatic update downloads and choose an update source for your network:
+Under **Settings → About**, you can enable automatic update downloads and choose a download source for updates and model services:
 
 - **Ossia**: optimized for mainland China.
-- **GitHub**: available globally.
+- **Official**: GitHub for Ossia updates and each model’s original host for model files (default).
 
 ### Other tips
 

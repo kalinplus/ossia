@@ -1,6 +1,7 @@
 #![cfg(feature = "gui")]
 mod audiveris_install;
 mod audiveris_languages;
+mod download_source;
 mod muscriptor_install;
 mod preferences;
 mod tray;
@@ -585,6 +586,17 @@ async fn management_muscriptor_cancel_download(
 }
 
 #[tauri::command]
+async fn management_muscriptor_delete(
+    state: tauri::State<'_, Management>,
+    model: ossia_types::MuscriptorVariant,
+) -> Result<()> {
+    state
+        .muscriptor_install
+        .delete(&config(&state)?.home, model)
+        .await
+}
+
+#[tauri::command]
 async fn management_muscriptor_reinstall(
     state: tauri::State<'_, Management>,
     model: ossia_types::MuscriptorVariant,
@@ -642,6 +654,11 @@ async fn management_audiveris_update(state: tauri::State<'_, Management>) -> Res
 }
 
 #[tauri::command]
+async fn management_audiveris_delete(state: tauri::State<'_, Management>) -> Result<()> {
+    state.audiveris_install.delete(&config(&state)?.home).await
+}
+
+#[tauri::command]
 async fn management_audiveris_languages_status(
     state: tauri::State<'_, Management>,
 ) -> Result<Vec<ossia_types::AudiverisLanguageStatus>> {
@@ -693,6 +710,16 @@ async fn management_audiveris_language_update(
         .audiveris_languages
         .update(config(&state)?.home, language);
     Ok(())
+}
+
+#[tauri::command]
+async fn management_audiveris_language_delete(
+    state: tauri::State<'_, Management>,
+    language: ossia_types::AudiverisLanguage,
+) -> Result<()> {
+    state
+        .audiveris_languages
+        .delete(&config(&state)?.home, language)
 }
 
 #[tauri::command]
@@ -979,13 +1006,16 @@ pub fn run(config: Result<server::Config>, show_main_window: bool) {
             management_muscriptor_set_enabled,
             management_muscriptor_set_model,
             management_muscriptor_cancel_download,
+            management_muscriptor_delete,
             management_muscriptor_reinstall,
             management_audiveris_install_status,
             management_audiveris_set_enabled,
             management_audiveris_update,
+            management_audiveris_delete,
             management_audiveris_languages_status,
             management_audiveris_language_set_enabled,
             management_audiveris_language_update,
+            management_audiveris_language_delete,
             management_autostart_set,
             management_storage_status,
             management_storage_cleanup,

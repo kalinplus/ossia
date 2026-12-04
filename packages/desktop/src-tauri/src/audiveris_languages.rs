@@ -128,6 +128,21 @@ impl AudiverisLanguageManager {
         self.start(home, language, true, true);
     }
 
+    pub fn delete(&self, home: &Path, language: AudiverisLanguage) -> Result<()> {
+        let _guard = ossia_backend::preferences::lock(home)?;
+        self.set_enabled(home.to_path_buf(), language, false);
+        let mut preferences = ossia_backend::preferences::load(home)?;
+        preferences
+            .audiveris_languages
+            .retain(|item| *item != language);
+        ossia_backend::preferences::save(home, &preferences)?;
+        match fs::remove_file(ocr_data::path(home, language)) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(failure(error)),
+        }
+    }
+
     fn start(&self, home: PathBuf, language: AudiverisLanguage, enabled: bool, update: bool) {
         let mut tasks = self.tasks.lock().unwrap_or_else(|error| error.into_inner());
         let task = tasks.entry(language).or_default();
@@ -157,8 +172,22 @@ impl AudiverisLanguageManager {
         task.cancel = Some(cancel);
         task.downloading = true;
         let tasks = self.tasks.clone();
+        let source = ossia_backend::preferences::load(&home).map(|p| p.update_source);
         tauri::async_runtime::spawn(async move {
-            let result = download(&home, language, receiver, tasks.clone(), generation).await;
+            let result = match source {
+                Ok(source) => {
+                    download_from_source(
+                        &home,
+                        language,
+                        receiver,
+                        tasks.clone(),
+                        generation,
+                        source,
+                    )
+                    .await
+                }
+                Err(error) => Err(error),
+            };
             let mut tasks = tasks.lock().unwrap_or_else(|error| error.into_inner());
             let task = tasks.get_mut(&language).expect("language task exists");
             if task.generation == generation {
@@ -170,12 +199,13 @@ impl AudiverisLanguageManager {
     }
 }
 
-async fn download(
+async fn download_from_source(
     home: &Path,
     language: AudiverisLanguage,
     mut cancelled: tokio::sync::watch::Receiver<bool>,
     tasks: Arc<Mutex<HashMap<AudiverisLanguage, Task>>>,
     generation: u64,
+    source: ossia_types::UpdateSource,
 ) -> Result<()> {
     if *cancelled.borrow() {
         return Err(failure("Language download cancelled"));
@@ -189,9 +219,14 @@ async fn download(
         .prefix(".language-")
         .tempfile_in(&directory)
         .map_err(failure)?;
-    let url = format!(
+    let upstream = format!(
         "https://raw.githubusercontent.com/tesseract-ocr/tessdata/{}/{code}.traineddata",
         release.version
+    );
+    let url = crate::download_source::url(
+        source,
+        &upstream,
+        &format!("tessdata/{}/{code}.traineddata", release.version),
     );
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(600))
@@ -245,6 +280,25 @@ async fn download(
         .persist(ocr_data::path(home, language))
         .map_err(failure)?;
     Ok(())
+}
+
+#[cfg(test)]
+async fn download(
+    home: &Path,
+    language: AudiverisLanguage,
+    cancelled: tokio::sync::watch::Receiver<bool>,
+    tasks: Arc<Mutex<HashMap<AudiverisLanguage, Task>>>,
+    generation: u64,
+) -> Result<()> {
+    download_from_source(
+        home,
+        language,
+        cancelled,
+        tasks,
+        generation,
+        ossia_types::UpdateSource::Github,
+    )
+    .await
 }
 
 fn failure(error: impl std::fmt::Display) -> AppError {

@@ -40,6 +40,7 @@ test('model download errors appear once in a toast and can recur after retry', a
   });
   const toast = page.locator('.toast-region').getByRole('alert');
   await expect(toast).toContainText('Medium INT4：Model download failed');
+  await expect(toast).toContainText('可在“设置 → 关于”切换下载源后重试。');
   await expect(page.locator('.settings-list [role="alert"]')).toHaveCount(0);
   await toast.getByRole('button').click();
   await expect(toast).toHaveCount(0);
