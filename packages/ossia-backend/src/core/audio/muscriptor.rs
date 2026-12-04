@@ -165,11 +165,7 @@ pub(super) fn transcribe(
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(crate::storage)?)
         .stderr(log);
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
+    configure_worker(&mut command);
     let mut child = command.spawn().map_err(|error| {
         AppError::new(
             ErrorCode::RuntimeUnavailable,
@@ -218,6 +214,22 @@ pub(super) fn transcribe(
     fs::remove_file(&log_path).map_err(crate::storage)?;
     fs::rename(job.path(), &cache).map_err(crate::storage)?;
     Ok((midi, retained, source, variant))
+}
+
+fn configure_worker(command: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(any(unix, windows)))]
+    let _ = command;
 }
 
 fn discard_corrupt(root: &Path, path: &Path) -> Result<()> {

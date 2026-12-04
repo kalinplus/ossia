@@ -1,6 +1,48 @@
 use super::*;
 use ossia_engine::UiPreferences;
 
+#[cfg(windows)]
+#[test]
+fn worker_starts_without_visible_console() {
+    use windows_sys::Win32::{
+        System::Console::GetConsoleWindow, UI::WindowsAndMessaging::IsWindowVisible,
+    };
+
+    use std::os::windows::process::CommandExt;
+    use windows_sys::Win32::System::Threading::DETACHED_PROCESS;
+
+    const CHILD: &str = "OSSIA_TEST_AUDIO_WORKER_CONSOLE";
+    if std::env::var_os(CHILD).as_deref() == Some(std::ffi::OsStr::new("worker")) {
+        let window = unsafe { GetConsoleWindow() };
+        assert!(window.is_null() || unsafe { IsWindowVisible(window) } == 0);
+        return;
+    }
+
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args([
+            "--exact",
+            "core::audio::muscriptor::tests::worker_starts_without_visible_console",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if std::env::var_os(CHILD).is_some() {
+        command.env(CHILD, "worker");
+        configure_worker(&mut command);
+    } else {
+        command.env(CHILD, "parent");
+        command.creation_flags(DETACHED_PROCESS);
+    }
+    let output = command.output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+}
+
 #[test]
 fn confirmation_reuses_original_model_after_selection_changes() {
     let home = tempfile::tempdir().unwrap();
