@@ -18,6 +18,7 @@ interface ScoreCardProps {
   onArchive: (score: ManagementScoreSummary) => void;
   onRestore: (score: ManagementScoreSummary) => void;
   onDelete: (score: ManagementScoreSummary) => void;
+  onCancelDelete: () => void;
   onRetryPreview: (score: ManagementScoreSummary) => void;
   navigableOnly?: boolean;
 }
@@ -34,11 +35,26 @@ export function ScoreCard({
   onArchive,
   onRestore,
   onDelete,
+  onCancelDelete,
   onRetryPreview,
   navigableOnly = false,
 }: ScoreCardProps) {
   const { language, t } = useI18n();
   const root = useRef<HTMLElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!confirmingDelete) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!deleteButton.current?.contains(event.target as Node)) onCancelDelete();
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    window.addEventListener('blur', onCancelDelete);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      window.removeEventListener('blur', onCancelDelete);
+    };
+  }, [confirmingDelete, onCancelDelete]);
 
   useEffect(() => {
     const node = root.current;
@@ -179,6 +195,7 @@ export function ScoreCard({
                   )}
                 </button>
                 <button
+                  ref={deleteButton}
                   className={`score-icon-button score-delete-button${confirmingDelete ? ' is-confirming' : ''}`}
                   type="button"
                   aria-label={t(confirmingDelete ? 'confirmDelete' : 'deletePermanently', {
@@ -186,6 +203,7 @@ export function ScoreCard({
                   })}
                   data-tooltip={t('deletePermanently')}
                   disabled={busy}
+                  onBlur={onCancelDelete}
                   onClick={() => onDelete(score)}
                 >
                   {busy ? (
@@ -193,7 +211,7 @@ export function ScoreCard({
                   ) : (
                     <Trash2 aria-hidden="true" />
                   )}
-                  {confirmingDelete && <span>{t('confirmDelete')}</span>}
+                  {confirmingDelete && <span>{t('confirmShort')}</span>}
                 </button>
               </>
             ) : (

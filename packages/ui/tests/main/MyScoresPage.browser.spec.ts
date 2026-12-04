@@ -351,8 +351,22 @@ test('archived scores restore or require a second click before permanent deletio
     .poll(() => confirm.evaluate((element) => getComputedStyle(element, '::after').opacity))
     .toBe('1');
   await page.clock.fastForward(3_000);
+  await expect(confirm).toBeVisible();
+  await confirm.evaluate((button) => {
+    (button as HTMLElement).blur();
+    button.addEventListener('pointerdown', (event) => event.preventDefault(), { once: true });
+  });
+  await remove.click();
+  await page.getByRole('heading', { name: '我的乐谱', exact: true }).click();
   await expect(page.getByRole('button', { name: '永久删除' })).toBeVisible();
   await page.getByRole('button', { name: '永久删除' }).click();
+  await page.evaluate(() =>
+    (window as Window & { emitLanguage?: (language: string) => void }).emitLanguage?.('en-US'),
+  );
+  await expect(page.getByRole('button', { name: 'Confirm delete' })).toHaveText('Confirm ?');
+  await page.evaluate(() =>
+    (window as Window & { emitLanguage?: (language: string) => void }).emitLanguage?.('zh-CN'),
+  );
   await page.getByRole('button', { name: '确认删除' }).click();
   await expect(page.getByRole('heading', { name: '没有已归档的乐谱' })).toBeVisible();
 });

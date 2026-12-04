@@ -140,12 +140,6 @@ export function MyScoresPage({
   }, [sort]);
 
   useEffect(() => {
-    if (!confirmingDelete) return;
-    const timer = window.setTimeout(() => setConfirmingDelete(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [confirmingDelete]);
-
-  useEffect(() => {
     setConfirmingDelete(null);
     if ((!native && !browser) || !runtimeRunning) {
       setScores(null);
@@ -473,6 +467,7 @@ export function MyScoresPage({
               onArchive={(item) => void archiveScore(item)}
               onRestore={(item) => void restoreScore(item)}
               onDelete={(item) => void deleteScore(item)}
+              onCancelDelete={() => setConfirmingDelete(null)}
               onRetryPreview={previews.retry}
             />
           ))}
