@@ -82,18 +82,17 @@ reference.
 
 Call `ossia_model_services` and select a ready `audio_transcription` service that
 supports the input format. If several match, pass the chosen `id` as `modelService`;
-honor the user's choice. Tell the user before sending audio to a remote service.
+honor the user's choice. Wait for one model to finish before trying another. Tell
+the user before sending audio to a remote service.
 If no service is ready, tell the user where to configure one in **Model services →
 Audio transcription**; MCP and CLI cannot change settings.
-If the user requests a different MuScriptor model, ask them to select it there;
-the local service supports small FP32, medium INT4, and medium FP16. Each model
-is downloaded separately. A queued task fails if its selected model changes before
-the task starts; submit it again after the requested model is ready.
+MuScriptor models appear as separate services. A queued task remains bound to its
+chosen model and fails if that model is disabled before it starts.
 
 Use `ossia_convert` to inspect a candidate or `ossia_import` to create a score.
 For MuScriptor, input must be PCM or 32-bit float WAV, 8–192 kHz, up to eight
 channels and 30 minutes. Its result is a MIDI draft; a confirmation retry reuses
-that result, including its original model, even if the selected model changes.
+that result, including its original model, even if other models are enabled or disabled.
 The report provides the retained input as `audioOriginal`, output as
 `audioSource`, its format as `audioSourceFormat`, and model details including the
 selected `audioModel.variant` as `audioModel`. Audio results without a confirmation
