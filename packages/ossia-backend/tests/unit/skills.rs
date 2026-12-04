@@ -37,7 +37,15 @@ fn agent_management_reads_changes_and_rejects_stale_writes() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path();
     let catalog = agent_list(home, AgentSkillFilter::All).unwrap();
-    assert_eq!(catalog.len(), 35);
+    let indexed: Vec<_> = skill_groups()
+        .unwrap()
+        .into_iter()
+        .flat_map(|group| group.skills.into_iter().map(|skill| skill.id))
+        .collect();
+    assert_eq!(
+        catalog.iter().map(|item| &item.id).collect::<Vec<_>>(),
+        indexed.iter().collect::<Vec<_>>()
+    );
     assert!(catalog.iter().all(|item| !item.added));
     let original = agent_read(home, "create-score").unwrap();
     assert!(!original.skill.added);
