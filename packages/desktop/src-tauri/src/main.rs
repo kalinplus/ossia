@@ -4,7 +4,10 @@
 )]
 
 fn main() {
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "windows", target_arch = "x86_64")
+    ))]
     if std::env::args_os()
         .nth(1)
         .is_some_and(|arg| arg == "__audio_worker")
