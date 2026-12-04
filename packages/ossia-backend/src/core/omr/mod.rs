@@ -4,7 +4,7 @@ mod local;
 pub(super) use super::model_services as services;
 
 #[cfg(test)]
-pub(crate) use services::{fingerprint, list, select, select_audio};
+pub(crate) use services::{fingerprint, list, select};
 
 use crate::Result;
 use ossia_engine::RunContext;
