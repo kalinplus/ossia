@@ -99,6 +99,14 @@
   line-height: 1.5;
 }
 
+.setting-note {
+  line-height: 1.65;
+}
+
+.setting-copy > .setting-note + .setting-note {
+  margin-block-start: -3px;
+}
+
 .settings-note-block {
   margin: 8px 2px 0;
 }
