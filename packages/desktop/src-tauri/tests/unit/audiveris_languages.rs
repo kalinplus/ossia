@@ -1,6 +1,91 @@
 use super::*;
 
 #[test]
+fn failed_initial_download_disables_only_its_language() {
+    let home = tempfile::tempdir().unwrap();
+    let mut preferences = ossia_backend::preferences::load(home.path()).unwrap();
+    preferences.audiveris_languages = vec![AudiverisLanguage::Eng, AudiverisLanguage::ChiSim];
+    ossia_backend::preferences::save(home.path(), &preferences).unwrap();
+    let tasks = Mutex::new(HashMap::from([(
+        AudiverisLanguage::Eng,
+        Task {
+            generation: 2,
+            downloading: true,
+            ..Default::default()
+        },
+    )]));
+    finish_download(
+        home.path(),
+        &tasks,
+        AudiverisLanguage::Eng,
+        1,
+        Err(failure("stale")),
+        true,
+    );
+    assert_eq!(
+        ossia_backend::preferences::load(home.path())
+            .unwrap()
+            .audiveris_languages
+            .len(),
+        2
+    );
+    finish_download(
+        home.path(),
+        &tasks,
+        AudiverisLanguage::Eng,
+        2,
+        Err(failure("failed")),
+        true,
+    );
+    assert_eq!(
+        ossia_backend::preferences::load(home.path())
+            .unwrap()
+            .audiveris_languages,
+        vec![AudiverisLanguage::ChiSim]
+    );
+    assert_eq!(
+        tasks.lock().unwrap()[&AudiverisLanguage::Eng]
+            .error
+            .as_deref(),
+        Some("failed")
+    );
+}
+
+#[test]
+fn failed_update_preserves_selection_and_existing_data() {
+    let home = tempfile::tempdir().unwrap();
+    let mut preferences = ossia_backend::preferences::load(home.path()).unwrap();
+    preferences.audiveris_languages = vec![AudiverisLanguage::Eng];
+    ossia_backend::preferences::save(home.path(), &preferences).unwrap();
+    let path = ocr_data::path(home.path(), AudiverisLanguage::Eng);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, b"existing").unwrap();
+    let tasks = Mutex::new(HashMap::from([(
+        AudiverisLanguage::Eng,
+        Task {
+            generation: 1,
+            downloading: true,
+            ..Default::default()
+        },
+    )]));
+    finish_download(
+        home.path(),
+        &tasks,
+        AudiverisLanguage::Eng,
+        1,
+        Err(failure("update failed")),
+        false,
+    );
+    assert_eq!(
+        ossia_backend::preferences::load(home.path())
+            .unwrap()
+            .audiveris_languages,
+        vec![AudiverisLanguage::Eng]
+    );
+    assert_eq!(fs::read(path).unwrap(), b"existing");
+}
+
+#[test]
 fn cancel_downloading_stops_only_active_languages() {
     let manager = AudiverisLanguageManager::default();
     let (cancel, receiver) = tokio::sync::watch::channel(false);

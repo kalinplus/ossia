@@ -206,15 +206,44 @@ impl AudiverisLanguageManager {
                 }
                 Err(error) => Err(error),
             };
-            let mut tasks = tasks.lock().unwrap_or_else(|error| error.into_inner());
-            let task = tasks.get_mut(&language).expect("language task exists");
-            if task.generation == generation {
-                task.downloading = false;
-                task.cancel = None;
-                task.error = result.err().map(|error| error.message);
-            }
+            finish_download(&home, &tasks, language, generation, result, !update);
         });
     }
+}
+
+fn finish_download(
+    home: &Path,
+    tasks: &Mutex<HashMap<AudiverisLanguage, Task>>,
+    language: AudiverisLanguage,
+    generation: u64,
+    result: Result<()>,
+    disable_on_error: bool,
+) {
+    let file_guard = ossia_backend::preferences::lock(home);
+    let mut tasks = tasks.lock().unwrap_or_else(|error| error.into_inner());
+    let task = tasks.get_mut(&language).expect("language task exists");
+    if task.generation != generation {
+        return;
+    }
+    let mut error = result.err().map(|error| error.message);
+    if error.is_some() && disable_on_error {
+        let rollback = file_guard.and_then(|_guard| {
+            let mut preferences = ossia_backend::preferences::load(home)?;
+            preferences
+                .audiveris_languages
+                .retain(|item| *item != language);
+            ossia_backend::preferences::save(home, &preferences)
+        });
+        if let Err(rollback_error) = rollback {
+            error = Some(format!(
+                "{}; cannot disable language: {rollback_error}",
+                error.unwrap()
+            ));
+        }
+    }
+    task.downloading = false;
+    task.cancel = None;
+    task.error = error;
 }
 
 async fn download_from_source(

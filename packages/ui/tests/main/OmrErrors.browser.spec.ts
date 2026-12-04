@@ -71,7 +71,7 @@ for (const target of ['audiveris', 'eng', 'chi_sim'] as const) {
         if (command === 'management_audiveris_languages_status' && target !== 'audiveris') {
           return ['eng', 'chi_sim'].map((language) => ({
             language,
-            enabled: language === target,
+            enabled: false,
             installed: false,
             downloading: false,
             progress: 0,
@@ -93,6 +93,10 @@ for (const target of ['audiveris', 'eng', 'chi_sim'] as const) {
         'aria-checked',
         'false',
       );
+    } else {
+      await expect(
+        page.getByRole('switch', { name: target === 'eng' ? '英文识别' : '简体中文识别' }),
+      ).not.toBeChecked();
     }
     await expect(page.locator('.settings-list [role="alert"]')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`${target}-error.png`) });
