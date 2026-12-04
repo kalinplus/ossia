@@ -110,7 +110,10 @@ fn legacy_muscriptor_alias_selects_only_ready_muscriptor_models() {
 }
 
 #[test]
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[cfg(any(
+    all(target_os = "macos", target_arch = "aarch64"),
+    all(target_os = "windows", target_arch = "x86_64")
+))]
 fn selected_model_controls_audio_readiness() {
     let home = tempfile::tempdir().unwrap();
     let mut preferences = UiPreferences {

@@ -88,7 +88,10 @@ pub fn model(variant: MuscriptorVariant) -> Model {
 }
 
 pub fn supported() -> bool {
-    cfg!(all(target_os = "macos", target_arch = "aarch64"))
+    cfg!(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "windows", target_arch = "x86_64")
+    ))
 }
 
 pub fn model_dir(home: &Path, variant: MuscriptorVariant) -> PathBuf {
