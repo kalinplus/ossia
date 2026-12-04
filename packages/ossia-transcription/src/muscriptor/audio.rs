@@ -32,7 +32,7 @@ pub fn read_wav(path: &Path) -> Result<Vec<f32>> {
         _ => bail!("unsupported WAV sample format"),
     };
     if samples.is_empty()
-        || samples.len() % usize::from(spec.channels) != 0
+        || !samples.len().is_multiple_of(usize::from(spec.channels))
         || samples.iter().any(|v| !v.is_finite())
     {
         bail!("WAV has invalid or empty sample data");

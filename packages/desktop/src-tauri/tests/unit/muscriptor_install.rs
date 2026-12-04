@@ -86,7 +86,7 @@ async fn different_models_download_at_the_same_time() {
                         .set_read_timeout(Some(Duration::from_secs(2)))
                         .unwrap();
                     let mut request = [0u8; 1024];
-                    stream.read(&mut request).unwrap();
+                    assert!(stream.read(&mut request).unwrap() > 0);
                     streams.push(stream);
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {

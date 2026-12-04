@@ -82,7 +82,7 @@ pub fn run(args: &[std::ffi::OsString]) -> Result<()> {
     )?;
     let mut events = Vec::new();
     let mut td = tokenizer::TokenDecoder::new(100);
-    let chunks = (samples.len() + 79999) / 80000;
+    let chunks = samples.len().div_ceil(80000);
     println!(
         "samples={} chunks={} init_sec={:.2}",
         samples.len(),

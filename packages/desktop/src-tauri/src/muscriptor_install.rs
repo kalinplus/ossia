@@ -258,6 +258,7 @@ async fn install(
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn install_from<F, W>(
     home: &Path,
     mut cancelled: tokio::sync::watch::Receiver<bool>,

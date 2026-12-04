@@ -58,7 +58,7 @@ fn audio_cache_counts_and_evicts_old_results_preserving_originals_and_confirmati
     let recent = root.join(name('2'));
     let pending = root.join(name('3'));
     for path in [&old, &recent, &pending] {
-        fs::create_dir(&path).unwrap();
+        fs::create_dir(path).unwrap();
         fs::write(path.join("output.mid"), vec![0; 4096]).unwrap();
         fs::write(path.join("output.sha256"), b"digest").unwrap();
     }
