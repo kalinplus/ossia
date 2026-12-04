@@ -246,6 +246,7 @@ pub enum NoteEvent {
 /// Each chunk begins with a *tie prologue* — `(program, pitch)` pairs for
 /// notes sustained from the previous chunk, terminated by a `tie` token —
 /// after which open notes not in the tie set are closed at the boundary.
+/// The first chunk's prologue notes begin at the start of the audio.
 #[derive(Debug, Clone, Default)]
 pub struct TokenDecoder {
     open_notes: HashMap<(i32, u8), NoteStart>,
@@ -260,6 +261,7 @@ pub struct TokenDecoder {
     skip_rest: bool,
     tie_set: std::collections::HashSet<(i32, u8)>,
     chunk_started: bool,
+    first_chunk: bool,
     frame_rate: f64,
 }
 
@@ -321,6 +323,7 @@ impl TokenDecoder {
         if self.chunk_started && self.in_prologue {
             self.close_all_at_boundary(out);
         }
+        self.first_chunk = !self.chunk_started;
         self.seek_time = seek_time;
         self.next_seek_time = next_seek_time;
         self.start_tick = (seek_time * self.frame_rate).round_ties_even() as i64;
@@ -378,7 +381,13 @@ impl TokenDecoder {
                 Event::Program(p) => self.program_state = Some(p),
                 Event::Pitch(pitch) => {
                     if let Some(program) = self.program_state {
-                        self.tie_set.insert((program, pitch));
+                        let key = (program, pitch);
+                        if self.tie_set.insert(key) && self.first_chunk {
+                            let start =
+                                self.mint(pitch, self.seek_time, instrument_for_program(program));
+                            self.open_notes.insert(key, start.clone());
+                            out.push(NoteEvent::Start(start));
+                        }
                     }
                 }
                 _ => {}

@@ -78,6 +78,36 @@ fn decode_simple_note() {
     );
 }
 
+#[test]
+fn first_chunk_prologue_preserves_notes_already_sounding() {
+    let mut decoder = TokenDecoder::new(100);
+    let mut events = Vec::new();
+    decoder.start_chunk(0.0, Some(5.0), &mut events);
+    for event in [
+        Event::Program(0),
+        Event::Pitch(45),
+        Event::Pitch(48),
+        Event::Tie,
+        Event::Shift(45),
+        Event::Velocity(0),
+        Event::Pitch(45),
+        Event::Pitch(48),
+    ] {
+        decoder.push(token(event), &mut events);
+    }
+    decoder.finish(&mut events);
+    let notes = events_to_notes(&events);
+    assert_eq!(notes.len(), 2);
+    assert_eq!(
+        (notes[0].pitch, notes[0].onset, notes[0].offset),
+        (45, 0.0, 0.45)
+    );
+    assert_eq!(
+        (notes[1].pitch, notes[1].onset, notes[1].offset),
+        (48, 0.0, 0.45)
+    );
+}
+
 /// A note sustained through the tie prologue survives into the next
 /// chunk; one not in the tie set is closed at the boundary.
 #[test]
