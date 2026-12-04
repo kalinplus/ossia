@@ -60,23 +60,26 @@ pub(crate) fn list(home: &Path) -> Result<Vec<ModelService>> {
         });
     }
     if preferences.muscriptor_enabled {
-        let installed = crate::muscriptor::installed(home, preferences.muscriptor_model);
-        services.push(ModelService {
-            id: "muscriptor",
-            name: "MuScriptor",
-            location: "local",
-            capabilities: vec![ModelCapability {
-                id: "audio_transcription",
-                formats: vec!["wav"],
-                languages: None,
-            }],
-            ready: installed,
-            status: if installed {
-                "installed"
-            } else {
-                "not-installed"
-            },
-        });
+        for variant in preferences.muscriptor_models() {
+            let installed = crate::muscriptor::installed(home, variant);
+            let (id, name) = muscriptor_service(variant);
+            services.push(ModelService {
+                id,
+                name,
+                location: "local",
+                capabilities: vec![ModelCapability {
+                    id: "audio_transcription",
+                    formats: vec!["wav"],
+                    languages: None,
+                }],
+                ready: installed,
+                status: if installed {
+                    "installed"
+                } else {
+                    "not-installed"
+                },
+            });
+        }
     }
     if preferences.ossia_omr_enabled() {
         let (id, name) = match preferences.ossia_omr_provider {
@@ -140,6 +143,23 @@ pub(crate) fn select(home: &Path, requested: Option<&str>) -> Result<String> {
     }
 }
 
+pub(crate) fn muscriptor_service(
+    variant: ossia_types::MuscriptorVariant,
+) -> (&'static str, &'static str) {
+    use ossia_types::MuscriptorVariant::*;
+    match variant {
+        SmallFp32 => ("muscriptor-small-fp32", "MuScriptor Small FP32"),
+        MediumInt4 => ("muscriptor-medium-int4", "MuScriptor Medium INT4"),
+        MediumFp16 => ("muscriptor-medium-fp16", "MuScriptor Medium FP16"),
+    }
+}
+
+pub(crate) fn muscriptor_variant(id: &str) -> Option<ossia_types::MuscriptorVariant> {
+    crate::muscriptor::VARIANTS
+        .into_iter()
+        .find(|variant| muscriptor_service(*variant).0 == id)
+}
+
 pub(crate) fn select_audio(
     home: &Path,
     requested: Option<&str>,
@@ -157,14 +177,29 @@ fn select_audio_from(
     requested: Option<&str>,
     format: &str,
 ) -> Result<String> {
+    let legacy_muscriptor = requested == Some("muscriptor");
     let services: Vec<_> = services
         .into_iter()
         .filter(|service| {
-            service.capabilities.iter().any(|capability| {
-                capability.id == "audio_transcription" && capability.formats.contains(&format)
-            })
+            (!legacy_muscriptor || muscriptor_variant(service.id).is_some())
+                && service.capabilities.iter().any(|capability| {
+                    capability.id == "audio_transcription" && capability.formats.contains(&format)
+                })
         })
         .collect();
+    let requested = if requested == Some("muscriptor") {
+        let ready: Vec<_> = services
+            .iter()
+            .filter(|service| service.ready && muscriptor_variant(service.id).is_some())
+            .collect();
+        if ready.len() == 1 {
+            Some(ready[0].id)
+        } else {
+            None
+        }
+    } else {
+        requested
+    };
     let selected = match requested {
         Some(id) => services
             .iter()
@@ -183,13 +218,21 @@ fn select_audio_from(
                 "No audio transcription service is enabled for this format",
             ))
         }
-        None if services.len() == 1 => &services[0],
+        None if services.iter().filter(|service| service.ready).count() == 1 => {
+            services.iter().find(|service| service.ready).unwrap()
+        }
+        None if !services.iter().any(|service| service.ready) => {
+            return Err(AppError::new(
+                ErrorCode::RuntimeUnavailable,
+                "No audio transcription service is ready for this format",
+            ))
+        }
         None => {
             return Err(AppError {
                 code: ErrorCode::InvalidRequest,
                 message: "Choose a model service for audio transcription".into(),
                 detail: Some(
-                    serde_json::json!({"reason":"model-service-required", "services":services.iter().map(|s| s.id).collect::<Vec<_>>() }),
+                    serde_json::json!({"reason":"model-service-required", "services":services.iter().filter(|s| s.ready).map(|s| s.id).collect::<Vec<_>>() }),
                 ),
             })
         }
@@ -205,9 +248,8 @@ fn select_audio_from(
 
 /// Bind queued remote operations to the address and key selected at submission.
 pub(crate) fn fingerprint(home: &Path, service: &str) -> Result<Option<ossia_types::ContentHash>> {
-    if service == "muscriptor" {
-        let preferences = crate::preferences::load(home)?;
-        return Ok(Some(muscriptor_fingerprint(preferences.muscriptor_model)));
+    if let Some(variant) = muscriptor_variant(service) {
+        return Ok(Some(muscriptor_fingerprint(variant)));
     }
     if list(home)?
         .iter()

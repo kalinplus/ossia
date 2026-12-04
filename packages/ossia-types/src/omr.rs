@@ -168,6 +168,7 @@ pub struct AudiverisLanguageStatus {
     Copy,
     PartialEq,
     Eq,
+    Hash,
     Default,
     Serialize,
     Deserialize,
@@ -202,6 +203,20 @@ pub struct MuscriptorInstallStatus {
     pub enabled: bool,
     pub installed: bool,
     pub downloading: bool,
+    pub progress: u8,
+    pub error: Option<String>,
+    pub models: Vec<MuscriptorModelStatus>,
+}
+
+/// Installation state and user selection for one MuScriptor model.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MuscriptorModelStatus {
+    pub model: MuscriptorVariant,
+    pub enabled: bool,
+    pub installed: bool,
+    pub downloading: bool,
+    pub waiting: bool,
     pub progress: u8,
     pub error: Option<String>,
 }

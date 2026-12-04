@@ -385,16 +385,16 @@ export const enUS = {
   modelServices: 'Model services',
   audioTranscription: 'Audio transcription',
   audioDescription:
-    'Audio transcription models convert audio to MIDI for an agent to arrange and proofread.',
+    'Audio transcription models convert audio to MIDI, which the agent can then arrange into a readable score. You can configure multiple models, and the agent will automatically use them.',
   audioModelDescription:
-    'MuScriptor is a multi-instrument audio transcription model. The available models are community conversions; their weights are licensed under CC BY-NC 4.0 and subject to additional upstream conditions. Review the selected model’s license and conditions before downloading and use.',
-  audioUpstreamTerms: 'View upstream conditions',
+    'MuScriptor is an open-source multi-instrument audio transcription model licensed under CC BY-NC 4.0 for non-commercial use. The models below are provided by the community. Review the selected model’s license and conditions before downloading and use.',
   audioDownloadSize: 'Additional download: {size}',
   audioModelSize: 'Model size: {size}',
   audioProjectWebsite: 'View MuScriptor on GitHub',
   audioEnabled: 'Enable local MuScriptor service',
   audioModel: 'Select model',
   audioSource: 'Source: {source}',
+  audioLicense: 'License: {license}',
   audioSourceWebsite: 'View model source',
   audioModelOptionInstalled: '{model} (installed)',
   audioUnsupported: 'This platform has not been verified and cannot install the model yet.',
@@ -403,9 +403,11 @@ export const enUS = {
   audioCancelDownload: 'Cancel download',
   audioReinstall: 'Download again',
   audioRetry: 'Retry download',
+  audioInstalled: 'Downloaded',
+  audioWaiting: 'Waiting to download',
   scoreTranscription: 'Score transcription',
   scoreTranscriptionDescription:
-    'Use optical music recognition (OMR) to transcribe images and PDFs faster. You can configure multiple OMR services.',
+    'Use optical music recognition (OMR) to transcribe images and PDFs faster. You can configure multiple OMR services, and the agent will automatically use them.',
   scoreTranscriptionOptional:
     'OMR is optional. Without a configured service, the agent uses its own capabilities to recognize scores, which may take longer.',
   openScoresInBrowser: 'Open My Scores in browser',

@@ -486,106 +486,48 @@ test('new recognition settings default to custom service', async ({ page }) => {
   await expect(omr.getByLabel('访问密钥')).toHaveValue('');
 });
 
-test('audio model download is explicit and can be cancelled', async ({ page }) => {
+test('audio models can be enabled independently and download automatically', async ({ page }) => {
   await mockManagement(page);
   await page.goto('/main.html');
   await page.getByRole('button', { name: '音频转谱', exact: true }).click();
-  await expect(page.getByRole('link', { name: '在 GitHub 上查看 MuScriptor' })).toHaveAttribute(
-    'href',
-    'https://github.com/muscriptor/muscriptor',
-  );
   const enabled = page.getByRole('switch', { name: '启用 MuScriptor 本地服务' });
-  const models = page.getByRole('combobox', { name: '选择模型' });
-  await expect(models).toHaveCount(0);
+  const small = page.getByRole('switch', { name: 'Small FP32' });
+  const medium = page.getByRole('switch', { name: 'Medium INT4' });
+  await expect(small).toHaveCount(0);
   await enabled.click();
-  await expect(models).toHaveValue('medium-int4');
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await models.selectOption('small-fp32');
-  await expect(page.getByText(/来源：unifolia\/muscriptor-small-onnx/)).toBeVisible();
-  await expect(page.getByText('需额外下载：393 MiB')).toBeVisible();
-  await expect(page.getByRole('link', { name: '查看上游使用条件' })).toHaveAttribute(
-    'href',
-    'https://huggingface.co/MuScriptor/muscriptor-medium',
-  );
-  await expect(page.getByRole('link', { name: '查看模型来源' })).toHaveAttribute(
-    'href',
-    'https://huggingface.co/unifolia/muscriptor-small-onnx',
-  );
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await page.getByRole('button', { name: '下载', exact: true }).click();
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
-  await expect(page.getByRole('progressbar')).toHaveText('40%');
-  await models.selectOption('medium-int4');
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await page.getByRole('button', { name: '下载', exact: true }).click();
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
-  await page.getByRole('button', { name: '取消下载' }).click();
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await expect(enabled).toBeChecked();
-  await models.selectOption('medium-fp16');
+  await expect(page.getByText('许可：CC BY-NC 4.0', { exact: true })).toHaveCount(3);
+  await expect(medium).toBeChecked();
+  await expect(small).not.toBeChecked();
+  await small.click();
+  await expect(small).toBeChecked();
+  await expect(medium).toBeChecked();
+  await expect(page.getByRole('progressbar')).toHaveCount(2);
+  await small.click();
+  await expect(small).not.toBeChecked();
+  await expect(medium).toBeChecked();
+  await expect(page.getByRole('progressbar')).toHaveCount(1);
+  await enabled.click();
+  await expect(small).toHaveCount(0);
+  await enabled.click();
+  await expect(medium).toBeChecked();
+  await expect(small).not.toBeChecked();
   await page.setViewportSize({ width: 650, height: 720 });
   await expect
-    .poll(() => models.evaluate((group) => group.scrollWidth <= group.clientWidth))
+    .poll(() =>
+      page
+        .locator('.settings-list')
+        .first()
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    )
     .toBe(true);
-  await enabled.click();
-  await expect(models).toHaveCount(0);
 });
 
-test('installed audio models are marked in the selector', async ({ page }) => {
-  await mockManagement(page);
-  await page.goto('/main.html');
-  await page.evaluate(() => {
-    const bridge = (
-      window as unknown as {
-        __TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> };
-      }
-    ).__TAURI_INTERNALS__;
-    const invoke = bridge.invoke;
-    bridge.invoke = async (command, args) => {
-      const result = await invoke(command, args);
-      if (command === 'management_muscriptor_status') {
-        const status = result as { model: string };
-        return {
-          ...status,
-          installed: status.model === 'small-fp32',
-          installedModels: ['small-fp32'],
-        };
-      }
-      return result;
-    };
-  });
-  await page.getByRole('button', { name: '音频转谱', exact: true }).click();
-  await page.getByRole('switch', { name: '启用 MuScriptor 本地服务' }).click();
-  const selector = page.getByRole('combobox', { name: '选择模型' });
-  await expect(selector.getByRole('option', { name: 'Small FP32（已安装）' })).toHaveCount(1);
-  await selector.selectOption('small-fp32');
-  await expect(page.getByText('模型大小：393 MiB')).toBeVisible();
-  await expect(page.locator('.audio-model-installed-dot')).toHaveCount(0);
-  const layout = await selector.evaluate((element) => {
-    const button = element.closest('.audio-model-controls')?.querySelector('button');
-    const selectRect = element.getBoundingClientRect();
-    const buttonRect = button?.getBoundingClientRect();
-    return (
-      buttonRect && {
-        below: buttonRect.top >= selectRect.bottom,
-        right: buttonRect.right - selectRect.right,
-      }
-    );
-  });
-  expect(layout?.below).toBe(true);
-  expect(Math.abs(layout?.right ?? 100)).toBeLessThan(1);
-  await page.getByRole('button', { name: '重新下载' }).click();
-  await expect(page.getByRole('progressbar')).toHaveText('40%');
-  await expect(page.getByText('模型尚未安装')).toHaveCount(0);
-  await expect(page.getByText('模型已安装')).toHaveCount(0);
-});
-
-test('an older model status response does not undo a model selection', async ({ page }) => {
+test('an older model status response does not undo a model switch', async ({ page }) => {
   await mockManagement(page);
   await page.goto('/main.html');
   await page.getByRole('button', { name: '音频转谱', exact: true }).click();
   await page.getByRole('switch', { name: '启用 MuScriptor 本地服务' }).click();
-  const model = page.getByRole('combobox', { name: '选择模型' });
+  const model = page.getByRole('switch', { name: 'Small FP32' });
   await page.evaluate(() =>
     (window as Window & { holdMuscriptorStatus?: () => void }).holdMuscriptorStatus?.(),
   );
@@ -596,10 +538,10 @@ test('an older model status response does not undo a model selection', async ({ 
       ),
     )
     .toBe(true);
-  await model.selectOption('small-fp32');
-  await expect(model).toHaveValue('small-fp32');
+  await model.click();
+  await expect(model).toBeChecked();
   await page.evaluate(() =>
     (window as Window & { releaseMuscriptorStatus?: () => boolean }).releaseMuscriptorStatus?.(),
   );
-  await expect(model).toHaveValue('small-fp32');
+  await expect(model).toBeChecked();
 });

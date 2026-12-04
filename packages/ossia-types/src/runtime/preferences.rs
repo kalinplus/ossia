@@ -102,9 +102,12 @@ pub struct UiPreferences {
     /// Whether local MuScriptor audio transcription is enabled.
     #[serde(default)]
     pub muscriptor_enabled: bool,
-    /// Selected MuScriptor model; existing installations default to medium INT4.
+    /// Legacy single-model selection, used when the model list is absent.
     #[serde(default)]
     pub muscriptor_model: crate::MuscriptorVariant,
+    /// Enabled models; None preserves the selection stored by older versions.
+    #[serde(default)]
+    pub muscriptor_models: Option<Vec<crate::MuscriptorVariant>>,
     #[serde(default)]
     pub audiveris_languages: Vec<AudiverisLanguage>,
     /// None denotes preferences saved before the explicit OMR switch existed.
@@ -153,6 +156,7 @@ impl Default for UiPreferences {
             audiveris_enabled: false,
             muscriptor_enabled: false,
             muscriptor_model: crate::MuscriptorVariant::default(),
+            muscriptor_models: None,
             audiveris_languages: Vec::new(),
             ossia_omr_enabled: Some(false),
             ossia_omr_url: None,
@@ -163,6 +167,13 @@ impl Default for UiPreferences {
 }
 
 impl UiPreferences {
+    /// Resolve enabled models from the saved selection.
+    pub fn muscriptor_models(&self) -> Vec<crate::MuscriptorVariant> {
+        self.muscriptor_models
+            .clone()
+            .unwrap_or_else(|| vec![self.muscriptor_model])
+    }
+
     /// Resolve OMR state for both current and legacy preferences.
     pub fn ossia_omr_enabled(&self) -> bool {
         self.ossia_omr_enabled.unwrap_or(

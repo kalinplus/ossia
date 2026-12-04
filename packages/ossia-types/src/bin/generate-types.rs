@@ -96,6 +96,7 @@ fn main() {
         OssiaOmrSettingsChange,
         AudiverisInstallStatus,
         MuscriptorInstallStatus,
+        MuscriptorModelStatus,
         MuscriptorVariant,
         AudioTranscriptionModel,
         AudiverisLanguage,

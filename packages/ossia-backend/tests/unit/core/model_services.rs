@@ -57,6 +57,59 @@ fn audio_selection_filters_capability_and_format_and_requires_choice() {
 }
 
 #[test]
+fn legacy_muscriptor_alias_selects_only_ready_muscriptor_models() {
+    let first = || {
+        service(
+            "muscriptor-small-fp32",
+            "audio_transcription",
+            vec!["wav"],
+            true,
+        )
+    };
+    let second = || {
+        service(
+            "muscriptor-medium-int4",
+            "audio_transcription",
+            vec!["wav"],
+            true,
+        )
+    };
+    assert_eq!(
+        select_audio_from(vec![first()], Some("muscriptor"), "wav").unwrap(),
+        "muscriptor-small-fp32"
+    );
+    let error = select_audio_from(vec![first(), second()], Some("muscriptor"), "wav").unwrap_err();
+    assert_eq!(error.detail.unwrap()["reason"], "model-service-required");
+    let error = select_audio_from(
+        vec![service("other", "audio_transcription", vec!["wav"], true)],
+        Some("muscriptor"),
+        "wav",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::RuntimeUnavailable);
+    let error = select_audio_from(
+        vec![
+            service(
+                "muscriptor-small-fp32",
+                "audio_transcription",
+                vec!["wav"],
+                false,
+            ),
+            service(
+                "muscriptor-medium-int4",
+                "audio_transcription",
+                vec!["wav"],
+                false,
+            ),
+        ],
+        None,
+        "wav",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::RuntimeUnavailable);
+}
+
+#[test]
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 fn selected_model_controls_audio_readiness() {
     let home = tempfile::tempdir().unwrap();
@@ -78,7 +131,7 @@ fn selected_model_controls_audio_readiness() {
     }
     assert_eq!(
         select_audio(home.path(), None, ossia_types::InputFormat::Wav).unwrap(),
-        "muscriptor"
+        "muscriptor-small-fp32"
     );
     preferences.muscriptor_model = ossia_types::MuscriptorVariant::MediumFp16;
     crate::preferences::save(home.path(), &preferences).unwrap();
@@ -87,5 +140,33 @@ fn selected_model_controls_audio_readiness() {
             .unwrap_err()
             .code,
         ErrorCode::RuntimeUnavailable
+    );
+}
+
+#[test]
+fn legacy_model_preferences_and_multiple_model_services() {
+    let home = tempfile::tempdir().unwrap();
+    let mut preferences = UiPreferences {
+        muscriptor_enabled: true,
+        muscriptor_model: ossia_types::MuscriptorVariant::SmallFp32,
+        ..UiPreferences::default()
+    };
+    assert_eq!(
+        preferences.muscriptor_models(),
+        vec![ossia_types::MuscriptorVariant::SmallFp32]
+    );
+    preferences.muscriptor_models = Some(vec![
+        ossia_types::MuscriptorVariant::SmallFp32,
+        ossia_types::MuscriptorVariant::MediumFp16,
+    ]);
+    crate::preferences::save(home.path(), &preferences).unwrap();
+    let services = list(home.path()).unwrap();
+    assert_eq!(
+        services.iter().map(|s| s.id).collect::<Vec<_>>(),
+        vec!["muscriptor-small-fp32", "muscriptor-medium-fp16"]
+    );
+    assert_ne!(
+        muscriptor_fingerprint(ossia_types::MuscriptorVariant::SmallFp32),
+        muscriptor_fingerprint(ossia_types::MuscriptorVariant::MediumFp16)
     );
 }

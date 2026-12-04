@@ -369,16 +369,17 @@ export const zhCN: Record<MessageKey, string> = {
   libraryGroup: '资料库',
   modelServices: '模型服务',
   audioTranscription: '音频转谱',
-  audioDescription: '音频转写模型提供将音频转换为 MIDI 的能力，之后由 Agent 整理并校对。',
+  audioDescription:
+    '音频转写模型可以将音频转换为 MIDI，再由 Agent 整理为可读乐谱。可以同时配置多个，Agent 会自动使用它们。',
   audioModelDescription:
-    'MuScriptor 是多乐器音频转写模型。提供的模型由社区转换，权重采用 CC BY-NC 4.0 许可，并受上游附加使用条件约束。请在下载和使用前查看所选模型的许可及使用条件。',
-  audioUpstreamTerms: '查看上游使用条件',
+    'MuScriptor 是开源多乐器音频转写模型，采用 CC BY-NC 4.0 非商用许可。以下模型由社区提供，请在下载和使用前查看所选模型的许可及使用条件。',
   audioDownloadSize: '需额外下载：{size}',
   audioModelSize: '模型大小：{size}',
   audioProjectWebsite: '在 GitHub 上查看 MuScriptor',
   audioEnabled: '启用 MuScriptor 本地服务',
   audioModel: '选择模型',
   audioSource: '来源：{source}',
+  audioLicense: '许可：{license}',
   audioSourceWebsite: '查看模型来源',
   audioModelOptionInstalled: '{model}（已安装）',
   audioUnsupported: '此平台尚未完成验证，暂不可安装。',
@@ -387,9 +388,11 @@ export const zhCN: Record<MessageKey, string> = {
   audioCancelDownload: '取消下载',
   audioReinstall: '重新下载',
   audioRetry: '重试下载',
+  audioInstalled: '已下载',
+  audioWaiting: '等待下载',
   scoreTranscription: '乐谱识别',
   scoreTranscriptionDescription:
-    '利用光学乐谱识别（OMR）技术，加速图像、PDF 转谱，可以同时配置多个 OMR 服务。',
+    '利用光学乐谱识别（OMR）技术，加速图像、PDF 转谱，可以同时配置多个，Agent 会自动使用它们。',
   scoreTranscriptionOptional:
     'OMR 是可选的，没有配置时，Agent 将使用自身能力识别乐谱，可能需要更长时间。',
   openScoresInBrowser: '在浏览器中打开我的乐谱',

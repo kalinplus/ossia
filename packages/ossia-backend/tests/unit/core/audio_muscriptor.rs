@@ -36,8 +36,9 @@ fn confirmation_reuses_original_model_after_selection_changes() {
     fs::write(cache.join("output.sha256"), ContentHash::of(midi).as_str()).unwrap();
     fs::write(cache.join(format!("confirmation-{token}")), b"").unwrap();
     let mut context = RunContext::new(Duration::from_secs(5));
+    context.model_service = Some("muscriptor-small-fp32".into());
     context.model_service_config = Some(
-        super::super::super::model_services::muscriptor_fingerprint(MuscriptorVariant::MediumFp16),
+        super::super::super::model_services::muscriptor_fingerprint(MuscriptorVariant::SmallFp32),
     );
     let (result, _, _, variant) = transcribe(home.path(), input, Some(&token), &context).unwrap();
     assert_eq!(result, midi);
@@ -68,6 +69,7 @@ fn rejects_model_change_after_job_submission() {
     };
     crate::preferences::save(home.path(), &preferences).unwrap();
     let mut context = RunContext::new(Duration::from_secs(5));
+    context.model_service = Some("muscriptor-small-fp32".into());
     context.model_service_config = Some(
         super::super::super::model_services::muscriptor_fingerprint(MuscriptorVariant::MediumInt4),
     );

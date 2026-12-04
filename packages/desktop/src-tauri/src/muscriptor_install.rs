@@ -1,9 +1,20 @@
 use ossia_backend::{AppError, ErrorCode, Result};
-use ossia_types::{MuscriptorInstallStatus, MuscriptorVariant};
+use ossia_types::{MuscriptorInstallStatus, MuscriptorModelStatus, MuscriptorVariant};
 use sha2::{Digest, Sha256};
-static INSTALL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn install_lock(variant: MuscriptorVariant) -> &'static tokio::sync::Mutex<()> {
+    static SMALL_FP32: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    static MEDIUM_INT4: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    static MEDIUM_FP16: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    match variant {
+        MuscriptorVariant::SmallFp32 => &SMALL_FP32,
+        MuscriptorVariant::MediumInt4 => &MEDIUM_INT4,
+        MuscriptorVariant::MediumFp16 => &MEDIUM_FP16,
+    }
+}
 
 use std::{
+    collections::HashMap,
     fs::{self, File},
     io::Write,
     path::Path,
@@ -13,78 +24,137 @@ use std::{
 
 #[derive(Default, Clone)]
 pub(crate) struct Manager {
-    inner: Arc<Mutex<State>>,
+    tasks: Arc<Mutex<HashMap<MuscriptorVariant, Arc<Mutex<State>>>>>,
 }
 #[derive(Default)]
 struct State {
     generation: u64,
     cancel: Option<tokio::sync::watch::Sender<bool>>,
     downloading: bool,
+    waiting: bool,
     progress: u8,
     error: Option<String>,
 }
 
 impl Manager {
+    fn task(&self, model: MuscriptorVariant) -> Arc<Mutex<State>> {
+        self.tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(model)
+            .or_default()
+            .clone()
+    }
+
     pub fn status(&self, home: &Path) -> Result<MuscriptorInstallStatus> {
-        let state = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let preferences = ossia_backend::preferences::load(home)?;
+        let selected = preferences.muscriptor_models();
+        let models: Vec<_> = ossia_backend::muscriptor::VARIANTS
+            .into_iter()
+            .map(|model| {
+                let task = self.task(model);
+                let state = task.lock().unwrap_or_else(|e| e.into_inner());
+                MuscriptorModelStatus {
+                    model,
+                    enabled: selected.contains(&model),
+                    installed: ossia_backend::muscriptor::installed(home, model),
+                    downloading: state.downloading,
+                    waiting: state.waiting,
+                    progress: state.progress,
+                    error: state.error.clone(),
+                }
+            })
+            .collect();
         let model = preferences.muscriptor_model;
+        let current = models.iter().find(|entry| entry.model == model).unwrap();
         Ok(MuscriptorInstallStatus {
             model,
-            installed_models: ossia_backend::muscriptor::VARIANTS
-                .into_iter()
-                .filter(|&v| ossia_backend::muscriptor::installed(home, v))
+            installed_models: models
+                .iter()
+                .filter(|entry| entry.installed)
+                .map(|entry| entry.model)
                 .collect(),
             supported: ossia_backend::muscriptor::supported(),
             enabled: preferences.muscriptor_enabled,
-            installed: ossia_backend::muscriptor::installed(home, model),
-            downloading: state.downloading,
-            progress: state.progress,
-            error: state.error.clone(),
+            installed: current.installed,
+            downloading: current.downloading,
+            progress: current.progress,
+            error: current.error.clone(),
+            models,
         })
     }
-    pub fn cancel(&self) {
-        let mut state = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+
+    pub fn cancel(&self, model: MuscriptorVariant) {
+        let task = self.task(model);
+        let mut state = task.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(cancel) = state.cancel.take() {
             let _ = cancel.send(true);
         }
         state.generation += 1;
         state.downloading = false;
+        state.waiting = false;
         state.progress = 0;
         state.error = None;
+    }
+
+    pub fn cancel_all(&self) {
+        for model in ossia_backend::muscriptor::VARIANTS {
+            self.cancel(model);
+        }
     }
 
     pub fn reinstall(&self, home: std::path::PathBuf, model: MuscriptorVariant) {
-        self.start(home, model);
-    }
-
-    fn start(&self, home: std::path::PathBuf, model: MuscriptorVariant) {
-        let mut state = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(cancel) = state.cancel.take() {
-            let _ = cancel.send(true);
-        }
-        state.generation += 1;
-        state.error = None;
-        state.progress = 0;
-        state.downloading = false;
+        self.cancel(model);
         if !ossia_backend::muscriptor::supported() {
             return;
         }
+        let inner = self.task(model);
+        let mut state = inner.lock().unwrap_or_else(|e| e.into_inner());
         let generation = state.generation;
         let (sender, receiver) = tokio::sync::watch::channel(false);
         state.cancel = Some(sender);
         state.downloading = true;
-        let inner = self.inner.clone();
+        state.waiting = true;
+        drop(state);
         tauri::async_runtime::spawn(async move {
             let result = install(&home, receiver, inner.clone(), generation, model).await;
-            let mut state = inner.lock().unwrap_or_else(|e| e.into_inner());
-            if state.generation == generation {
-                state.downloading = false;
-                state.cancel = None;
-                state.error = result.err().map(|e| e.message);
-            }
+            finish_install(&home, &inner, generation, model, result);
         });
     }
+}
+
+fn finish_install(
+    home: &Path,
+    inner: &Mutex<State>,
+    generation: u64,
+    model: MuscriptorVariant,
+    result: Result<()>,
+) {
+    let file_guard = ossia_backend::preferences::lock(home);
+    let mut state = inner.lock().unwrap_or_else(|e| e.into_inner());
+    if state.generation != generation {
+        return;
+    }
+    let mut error = result.err().map(|error| error.message);
+    if error.is_some() {
+        let rollback = file_guard.and_then(|_guard| {
+            let mut preferences = ossia_backend::preferences::load(home)?;
+            let mut models = preferences.muscriptor_models();
+            models.retain(|item| *item != model);
+            preferences.muscriptor_models = Some(models);
+            ossia_backend::preferences::save(home, &preferences)
+        });
+        if let Err(rollback_error) = rollback {
+            error = Some(format!(
+                "{}; cannot disable model: {rollback_error}",
+                error.unwrap()
+            ));
+        }
+    }
+    state.downloading = false;
+    state.waiting = false;
+    state.cancel = None;
+    state.error = error;
 }
 
 fn request_failure(error: reqwest::Error) -> AppError {
@@ -135,9 +205,15 @@ where
     W: Write,
 {
     let _guard = tokio::select! {
-        guard = INSTALL_LOCK.lock() => guard,
+        guard = install_lock(variant).lock() => guard,
         _ = cancelled.changed() => return Err(failure("Download cancelled")),
     };
+    {
+        let mut state = inner.lock().unwrap_or_else(|e| e.into_inner());
+        if state.generation == generation {
+            state.waiting = false;
+        }
+    }
     let root = home.join("audio/muscriptor");
     fs::create_dir_all(&root).map_err(failure)?;
     let stage = tempfile::Builder::new()

@@ -1,5 +1,162 @@
 use super::*;
 
+#[test]
+fn failed_download_disables_only_its_model_and_ignores_stale_failures() {
+    let home = tempfile::tempdir().unwrap();
+    let preferences = ossia_types::UiPreferences {
+        muscriptor_enabled: true,
+        muscriptor_models: Some(vec![
+            MuscriptorVariant::SmallFp32,
+            MuscriptorVariant::MediumInt4,
+        ]),
+        ..Default::default()
+    };
+    ossia_backend::preferences::save(home.path(), &preferences).unwrap();
+    let state = Mutex::new(State {
+        generation: 2,
+        downloading: true,
+        ..Default::default()
+    });
+    finish_install(
+        home.path(),
+        &state,
+        1,
+        MuscriptorVariant::SmallFp32,
+        Err(failure("stale")),
+    );
+    assert_eq!(
+        ossia_backend::preferences::load(home.path())
+            .unwrap()
+            .muscriptor_models()
+            .len(),
+        2
+    );
+    finish_install(
+        home.path(),
+        &state,
+        2,
+        MuscriptorVariant::SmallFp32,
+        Err(failure("download failed")),
+    );
+    let saved = ossia_backend::preferences::load(home.path()).unwrap();
+    assert!(saved.muscriptor_enabled);
+    assert_eq!(
+        saved.muscriptor_models(),
+        vec![MuscriptorVariant::MediumInt4]
+    );
+    assert_eq!(
+        state.lock().unwrap().error.as_deref(),
+        Some("download failed")
+    );
+}
+
+#[tokio::test]
+async fn different_models_download_at_the_same_time() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let server = std::thread::spawn(move || {
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        let mut streams = Vec::new();
+        while streams.len() < 2 && std::time::Instant::now() < deadline {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    stream
+                        .set_read_timeout(Some(Duration::from_secs(2)))
+                        .unwrap();
+                    let mut request = [0u8; 1024];
+                    stream.read(&mut request).unwrap();
+                    streams.push(stream);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("accept failed: {error}"),
+            }
+        }
+        assert_eq!(
+            streams.len(),
+            2,
+            "both downloads should reach the server before either finishes"
+        );
+        for mut stream in streams {
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest")
+                .unwrap();
+        }
+    });
+    let home = tempfile::tempdir().unwrap();
+    let (sender_a, receiver_a) = tokio::sync::watch::channel(false);
+    let (sender_b, receiver_b) = tokio::sync::watch::channel(false);
+    let base = format!("http://{address}");
+    let files = [(
+        "model.onnx",
+        4,
+        "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    )];
+    let download = |receiver, variant| {
+        install_from(
+            home.path(),
+            receiver,
+            Arc::new(Mutex::new(State::default())),
+            0,
+            &base,
+            &files,
+            variant,
+            |path: &Path| File::create(path),
+        )
+    };
+    let (first, second) = tokio::join!(
+        download(receiver_a, MuscriptorVariant::SmallFp32),
+        download(receiver_b, MuscriptorVariant::MediumFp16),
+    );
+    first.unwrap();
+    second.unwrap();
+    drop((sender_a, sender_b));
+    server.join().unwrap();
+    for variant in [MuscriptorVariant::SmallFp32, MuscriptorVariant::MediumFp16] {
+        assert_eq!(
+            fs::read(ossia_backend::muscriptor::model_dir(home.path(), variant).join("model.onnx"))
+                .unwrap(),
+            b"test"
+        );
+    }
+}
+
+#[tokio::test]
+async fn queued_download_can_be_cancelled_without_affecting_the_active_download() {
+    let home = tempfile::tempdir().unwrap();
+    let guard = install_lock(MuscriptorVariant::SmallFp32).lock().await;
+    let (sender, receiver) = tokio::sync::watch::channel(false);
+    let state = Arc::new(Mutex::new(State::default()));
+    let path = home.path().to_path_buf();
+    let waiting = tokio::spawn(async move {
+        install_from(
+            &path,
+            receiver,
+            state,
+            0,
+            "http://127.0.0.1:1",
+            &[],
+            MuscriptorVariant::SmallFp32,
+            |path: &Path| File::create(path),
+        )
+        .await
+    });
+    sender.send(true).unwrap();
+    assert!(waiting
+        .await
+        .unwrap()
+        .unwrap_err()
+        .message
+        .contains("cancelled"));
+    assert!(
+        !ossia_backend::muscriptor::model_dir(home.path(), MuscriptorVariant::SmallFp32).exists()
+    );
+    drop(guard);
+}
+
 #[tokio::test]
 async fn cancellation_before_download_leaves_no_model() {
     let home = tempfile::tempdir().unwrap();

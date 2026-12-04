@@ -269,7 +269,7 @@ fn audio_service_does_not_affect_score_service_selection() {
     assert_eq!(super::select(home.path(), None).unwrap(), "audiveris");
     assert_eq!(
         super::select_audio(home.path(), None, ossia_types::InputFormat::Wav).unwrap(),
-        "muscriptor"
+        "muscriptor-medium-int4"
     );
     assert!(super::select_audio(
         home.path(),

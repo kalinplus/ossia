@@ -39,6 +39,7 @@ fn legacy_preferences_use_the_default_storage_limit() {
             audiveris_enabled: false,
             muscriptor_enabled: false,
             muscriptor_model: ossia_types::MuscriptorVariant::MediumInt4,
+            muscriptor_models: None,
             audiveris_languages: Vec::new(),
             ossia_omr_enabled: None,
             ossia_omr_url: None,
@@ -81,6 +82,10 @@ fn round_trips_all_preferences() {
         audiveris_enabled: true,
         muscriptor_enabled: true,
         muscriptor_model: ossia_types::MuscriptorVariant::SmallFp32,
+        muscriptor_models: Some(vec![
+            ossia_types::MuscriptorVariant::SmallFp32,
+            ossia_types::MuscriptorVariant::MediumFp16,
+        ]),
         audiveris_languages: vec![crate::AudiverisLanguage::Eng],
         ossia_omr_enabled: None,
         ossia_omr_url: Some("https://omr.example.com".into()),

@@ -249,28 +249,31 @@ impl Runtime {
                 invalid("import format is required when it cannot be inferred from the path")
             })?;
         let model_service = if format.is_audio() {
-            let selected = model_services::select_audio(
-                self.library.home(),
-                args.model_service.as_deref(),
-                format,
-            );
-            match selected {
-                Ok(service) => Some(service),
-                Err(error)
-                    if error.code == ErrorCode::RuntimeUnavailable
-                        && format == InputFormat::Wav
-                        && args
-                            .model_service
-                            .as_deref()
-                            .is_none_or(|id| id == "muscriptor")
-                        && crate::preferences::load(self.library.home())?.muscriptor_enabled
-                        && args.confirmation.as_ref().is_some_and(|token| {
-                            super::audio::has_confirmation(self.library.home(), &bytes, token)
-                        }) =>
-                {
-                    Some("muscriptor".into())
+            let confirmed = args.confirmation.as_ref().and_then(|token| {
+                super::audio::confirmed_variant(self.library.home(), &bytes, token)
+            });
+            if let Some(variant) = confirmed {
+                let service = model_services::muscriptor_service(variant).0;
+                if !crate::preferences::load(self.library.home())?.muscriptor_enabled {
+                    return Err(AppError::new(
+                        ErrorCode::RuntimeUnavailable,
+                        "MuScriptor is not enabled",
+                    ));
                 }
-                Err(error) => return Err(error),
+                if args
+                    .model_service
+                    .as_deref()
+                    .is_some_and(|id| id != "muscriptor" && id != service)
+                {
+                    return Err(invalid("confirmation belongs to a different audio model"));
+                }
+                Some(service.to_string())
+            } else {
+                Some(model_services::select_audio(
+                    self.library.home(),
+                    args.model_service.as_deref(),
+                    format,
+                )?)
             }
         } else if format.is_omr() {
             Some(model_services::select(

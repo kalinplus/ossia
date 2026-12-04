@@ -14,8 +14,12 @@ pub(super) struct Transcription {
     pub model: AudioTranscriptionModel,
 }
 
-pub(super) fn has_confirmation(home: &Path, input: &[u8], confirmation: &ContentHash) -> bool {
-    muscriptor::confirmed_variant(home, input, confirmation).is_some()
+pub(super) fn confirmed_variant(
+    home: &Path,
+    input: &[u8],
+    confirmation: &ContentHash,
+) -> Option<ossia_types::MuscriptorVariant> {
+    muscriptor::confirmed_variant(home, input, confirmation)
 }
 
 pub(super) fn transcribe(
@@ -26,7 +30,10 @@ pub(super) fn transcribe(
     context: &RunContext,
 ) -> Result<Transcription> {
     match context.model_service.as_deref() {
-        Some("muscriptor") if format == InputFormat::Wav => {
+        Some(service)
+            if super::model_services::muscriptor_variant(service).is_some()
+                && format == InputFormat::Wav =>
+        {
             let (bytes, retained, original, variant) =
                 muscriptor::transcribe(home, input, confirmation, context)?;
             let model = crate::muscriptor::model(variant);

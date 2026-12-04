@@ -417,6 +417,15 @@ export async function mockManagement(
       downloading: false,
       progress: 0,
       error: null as string | null,
+      models: ['small-fp32', 'medium-int4', 'medium-fp16'].map((model) => ({
+        model,
+        enabled: model === 'medium-int4',
+        installed: false,
+        downloading: false,
+        waiting: false,
+        progress: 0,
+        error: null as string | null,
+      })),
     };
     let callbackId = 0;
     const callbacks = new Map<number, (event: unknown) => void>();
@@ -524,7 +533,11 @@ export async function mockManagement(
           return { ...preferences };
         }
         if (command === 'management_muscriptor_status') {
-          const snapshot = { ...muscriptor, installedModels: [...muscriptor.installedModels] };
+          const snapshot = {
+            ...muscriptor,
+            installedModels: [...muscriptor.installedModels],
+            models: muscriptor.models.map((model) => ({ ...model })),
+          };
           if (holdMuscriptorStatus) {
             holdMuscriptorStatus = false;
             await new Promise<void>((resolve) => {
@@ -534,26 +547,37 @@ export async function mockManagement(
           return snapshot;
         }
         if (command === 'management_muscriptor_set_model') {
-          muscriptor.model = String(args?.model);
-          muscriptor.installed = muscriptor.installedModels.includes(muscriptor.model);
-          muscriptor.downloading = false;
-          muscriptor.progress = muscriptor.downloading ? 40 : 0;
+          const model = muscriptor.models.find((item) => item.model === args?.model);
+          if (model) {
+            model.enabled = Boolean(args?.enabled);
+            model.downloading = model.enabled && !model.installed;
+            model.progress = model.downloading ? 40 : 0;
+          }
           return null;
         }
         if (command === 'management_muscriptor_set_enabled') {
           muscriptor.enabled = Boolean(args?.enabled);
-          muscriptor.downloading = false;
-          muscriptor.progress = muscriptor.downloading ? 40 : 0;
+          for (const model of muscriptor.models) {
+            model.downloading = muscriptor.enabled && model.enabled && !model.installed;
+            model.progress = model.downloading ? 40 : 0;
+          }
           return null;
         }
         if (command === 'management_muscriptor_reinstall') {
-          muscriptor.downloading = true;
-          muscriptor.progress = 40;
+          const model = muscriptor.models.find((item) => item.model === args?.model);
+          if (model) {
+            model.downloading = true;
+            model.progress = 40;
+            model.error = null;
+          }
           return null;
         }
         if (command === 'management_muscriptor_cancel_download') {
-          muscriptor.downloading = false;
-          muscriptor.progress = 0;
+          const model = muscriptor.models.find((item) => item.model === args?.model);
+          if (model) {
+            model.downloading = false;
+            model.progress = 0;
+          }
           return null;
         }
         if (command === 'management_audiveris_languages_status')

@@ -37,7 +37,11 @@ pub(super) fn transcribe(
     context: &RunContext,
 ) -> Result<(Vec<u8>, PathBuf, PathBuf, MuscriptorVariant)> {
     let preferences = crate::preferences::load(home)?;
-    let selected = preferences.muscriptor_model;
+    let selected = context
+        .model_service
+        .as_deref()
+        .and_then(super::super::model_services::muscriptor_variant)
+        .ok_or_else(|| crate::invalid("unknown MuScriptor model"))?;
     if context.model_service_config.as_ref()
         != Some(&super::super::model_services::muscriptor_fingerprint(
             selected,
@@ -62,7 +66,9 @@ pub(super) fn transcribe(
     };
     let model = crate::muscriptor::model(variant);
     if !preferences.muscriptor_enabled
-        || (confirmation.is_none() && !crate::muscriptor::installed(home, variant))
+        || (confirmation.is_none()
+            && (!preferences.muscriptor_models().contains(&selected)
+                || !crate::muscriptor::installed(home, variant)))
     {
         return Err(AppError::new(
             ErrorCode::RuntimeUnavailable,

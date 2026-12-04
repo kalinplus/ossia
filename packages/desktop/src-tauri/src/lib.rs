@@ -414,6 +414,7 @@ async fn management_preferences_change(
         audiveris_enabled: previous.audiveris_enabled,
         muscriptor_enabled: previous.muscriptor_enabled,
         muscriptor_model: previous.muscriptor_model,
+        muscriptor_models: previous.muscriptor_models.clone(),
         audiveris_languages: previous.audiveris_languages.clone(),
         ossia_omr_enabled: previous.ossia_omr_enabled,
         ossia_omr_url: previous.ossia_omr_url.clone(),
@@ -529,8 +530,16 @@ async fn management_muscriptor_set_enabled(
     let mut preferences = ossia_backend::preferences::load(&config.home)?;
     preferences.muscriptor_enabled = enabled;
     ossia_backend::preferences::save(&config.home, &preferences)?;
-    if !enabled {
-        state.muscriptor_install.cancel();
+    if enabled {
+        for model in preferences.muscriptor_models() {
+            if !ossia_backend::muscriptor::installed(&config.home, model) {
+                state
+                    .muscriptor_install
+                    .reinstall(config.home.clone(), model);
+            }
+        }
+    } else {
+        state.muscriptor_install.cancel_all();
     }
     Ok(())
 }
@@ -539,6 +548,7 @@ async fn management_muscriptor_set_enabled(
 async fn management_muscriptor_set_model(
     state: tauri::State<'_, Management>,
     model: ossia_types::MuscriptorVariant,
+    enabled: bool,
 ) -> Result<()> {
     let home = config(&state)?.home;
     let _file_guard = ossia_backend::preferences::lock(&home)?;
@@ -547,33 +557,50 @@ async fn management_muscriptor_set_model(
         .lock()
         .map_err(|_| storage("preferences lock is poisoned"))?;
     let mut preferences = ossia_backend::preferences::load(&home)?;
-    if preferences.muscriptor_model != model {
-        state.muscriptor_install.cancel();
+    let mut models = preferences.muscriptor_models();
+    models.retain(|item| *item != model);
+    if enabled {
+        models.push(model);
     }
-    preferences.muscriptor_model = model;
+    preferences.muscriptor_models = Some(models);
     ossia_backend::preferences::save(&home, &preferences)?;
+    if enabled
+        && preferences.muscriptor_enabled
+        && !ossia_backend::muscriptor::installed(&home, model)
+    {
+        state.muscriptor_install.reinstall(home, model);
+    } else if !enabled {
+        state.muscriptor_install.cancel(model);
+    }
     Ok(())
 }
 
 #[tauri::command]
-async fn management_muscriptor_cancel_download(state: tauri::State<'_, Management>) -> Result<()> {
-    state.muscriptor_install.cancel();
+async fn management_muscriptor_cancel_download(
+    state: tauri::State<'_, Management>,
+    model: ossia_types::MuscriptorVariant,
+) -> Result<()> {
+    state.muscriptor_install.cancel(model);
     Ok(())
 }
 
 #[tauri::command]
-async fn management_muscriptor_reinstall(state: tauri::State<'_, Management>) -> Result<()> {
+async fn management_muscriptor_reinstall(
+    state: tauri::State<'_, Management>,
+    model: ossia_types::MuscriptorVariant,
+) -> Result<()> {
     let home = config(&state)?.home;
     let preferences = ossia_backend::preferences::load(&home)?;
-    if !ossia_backend::muscriptor::supported() || !preferences.muscriptor_enabled {
+    if !ossia_backend::muscriptor::supported()
+        || !preferences.muscriptor_enabled
+        || !preferences.muscriptor_models().contains(&model)
+    {
         return Err(AppError::new(
             ErrorCode::RuntimeUnavailable,
             "MuScriptor is not enabled or supported",
         ));
     }
-    state
-        .muscriptor_install
-        .reinstall(home, preferences.muscriptor_model);
+    state.muscriptor_install.reinstall(home, model);
     Ok(())
 }
 
@@ -874,6 +901,15 @@ pub fn run(config: Result<server::Config>, show_main_window: bool) {
             management
                 .audiveris_install
                 .set_enabled(config.home.clone(), true);
+        }
+        if preferences.muscriptor_enabled {
+            for model in preferences.muscriptor_models() {
+                if !ossia_backend::muscriptor::installed(&config.home, model) {
+                    management
+                        .muscriptor_install
+                        .reinstall(config.home.clone(), model);
+                }
+            }
         }
         for &language in &preferences.audiveris_languages {
             management

@@ -8,7 +8,6 @@ import type { MuscriptorInstallStatus, MuscriptorVariant } from '../../generated
 import { useI18n } from '../../i18n.tsx';
 
 const projectUrl = 'https://github.com/muscriptor/muscriptor';
-const termsUrl = 'https://huggingface.co/MuScriptor/muscriptor-medium';
 const models: { id: MuscriptorVariant; label: string; size: string; source: string }[] = [
   {
     id: 'small-fp32',
@@ -43,6 +42,7 @@ export function AudioSettingsPage({
   const busyRef = useRef(false);
   const statusRequest = useRef(0);
   const lastError = useRef<string | null>(null);
+  const lastModelErrors = useRef<Partial<Record<MuscriptorVariant, string | null>>>({});
 
   useEffect(() => {
     if (!native) return;
@@ -73,6 +73,19 @@ export function AudioSettingsPage({
     };
   }, [native, notify]);
 
+  useEffect(() => {
+    if (!status) return;
+    const errors: string[] = [];
+    for (const model of status.models) {
+      if (model.error && model.error !== lastModelErrors.current[model.model]) {
+        const label = models.find((item) => item.id === model.model)?.label ?? model.model;
+        errors.push(`${label}：${model.error}`);
+      }
+      lastModelErrors.current[model.model] = model.error;
+    }
+    if (errors.length) notify(errors.join('；'), 'error');
+  }, [status, notify, t]);
+
   async function setEnabled(enabled: boolean) {
     busyRef.current = true;
     statusRequest.current++;
@@ -88,16 +101,13 @@ export function AudioSettingsPage({
     }
   }
 
-  async function download() {
+  async function setModel(model: MuscriptorVariant, enabled: boolean) {
+    if (enabled) lastModelErrors.current[model] = null;
     busyRef.current = true;
     statusRequest.current++;
     setBusy(true);
     try {
-      await invoke(
-        status?.downloading
-          ? 'management_muscriptor_cancel_download'
-          : 'management_muscriptor_reinstall',
-      );
+      await invoke('management_muscriptor_set_model', { model, enabled });
       setStatus(await invoke<MuscriptorInstallStatus>('management_muscriptor_status'));
     } catch (error) {
       notify(describe(error), 'error');
@@ -106,23 +116,6 @@ export function AudioSettingsPage({
       setBusy(false);
     }
   }
-
-  async function setModel(model: MuscriptorVariant) {
-    busyRef.current = true;
-    statusRequest.current++;
-    setBusy(true);
-    try {
-      await invoke('management_muscriptor_set_model', { model });
-      setStatus(await invoke<MuscriptorInstallStatus>('management_muscriptor_status'));
-    } catch (error) {
-      notify(describe(error), 'error');
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  const selectedModel = models.find((model) => model.id === (status?.model ?? 'medium-int4'));
 
   return (
     <section className="page-section settings-page" aria-labelledby="audio-title">
@@ -160,22 +153,7 @@ export function AudioSettingsPage({
                   {t('audioEnabled')}
                 </span>
                 <span className="setting-note" id="muscriptor-description">
-                  {t('audioModelDescription')}{' '}
-                  <a
-                    href={termsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(event) => {
-                      if (native) {
-                        event.preventDefault();
-                        void invoke('open_external_url', { url: termsUrl }).catch((error) =>
-                          notify(describe(error), 'error'),
-                        );
-                      }
-                    }}
-                  >
-                    {t('audioUpstreamTerms')}
-                  </a>
+                  {t('audioModelDescription')}
                 </span>
                 {status && !status.supported && (
                   <span className="setting-note">{t('audioUnsupported')}</span>
@@ -196,98 +174,80 @@ export function AudioSettingsPage({
                 </button>
               </div>
             </div>
-            {status?.enabled && (
-              <div className="settings-row audio-model-row">
-                <div className="setting-copy">
-                  <span className="setting-label">{t('audioModel')}</span>
-                  {selectedModel && (
-                    <span className="setting-note">
-                      {t('audioSource', { source: selectedModel.source })}
-                      <a
-                        className="omr-docs-link audiveris-link"
-                        href={`https://huggingface.co/${selectedModel.source}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={t('audioSourceWebsite')}
-                        title={t('audioSourceWebsite')}
-                        onClick={(event) => {
-                          if (native) {
-                            event.preventDefault();
-                            void invoke('open_external_url', {
-                              url: `https://huggingface.co/${selectedModel.source}`,
-                            }).catch((error) => notify(describe(error), 'error'));
-                          }
-                        }}
-                      >
-                        <ExternalLink aria-hidden="true" />
-                      </a>
-                    </span>
-                  )}
-                  {selectedModel && (
-                    <span className="setting-note">
-                      {t(status.installed ? 'audioModelSize' : 'audioDownloadSize', {
-                        size: selectedModel.size,
-                      })}
-                    </span>
-                  )}
-                  {status.error && (
-                    <span className="setting-note" role="alert">
-                      {status.error}
-                    </span>
-                  )}
-                </div>
-                <div className="audio-model-controls">
-                  <div className="audio-model-select">
-                    <select
-                      className="settings-select"
-                      aria-label={t('audioModel')}
-                      value={status.model}
-                      disabled={!native || busy || !status.supported}
-                      onChange={(event) => {
-                        const selected = models.find((model) => model.id === event.target.value);
-                        if (selected && selected.id !== status.model) void setModel(selected.id);
-                      }}
-                    >
-                      {models.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {status.installedModels.includes(model.id)
-                            ? t('audioModelOptionInstalled', { model: model.label })
-                            : model.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="audio-download-control">
-                    {status.downloading && (
-                      <span
-                        className="setting-note"
-                        role="progressbar"
-                        aria-label={t('audioDownloading', { percent: status.progress })}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={status.progress}
-                      >
-                        {status.progress}%
+            {status?.enabled &&
+              models.map((model) => {
+                const state = status.models.find((entry) => entry.model === model.id);
+                if (!state) return null;
+                const id = `muscriptor-${model.id}`;
+                return (
+                  <div className="settings-row" key={model.id}>
+                    <div className="setting-copy">
+                      <span className="setting-label" id={id}>
+                        {model.label}
                       </span>
-                    )}
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void download()}
-                    >
-                      {status.downloading
-                        ? t('audioCancelDownload')
-                        : status.error
-                          ? t('audioRetry')
-                          : status.installed
-                            ? t('audioReinstall')
-                            : t('audioDownload')}
-                    </button>
+                      <span className="setting-note" id={`${id}-description`}>
+                        {t('audioSource', { source: model.source })}{' '}
+                        <a
+                          className="omr-docs-link audiveris-link"
+                          href={`https://huggingface.co/${model.source}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`${t('audioSourceWebsite')}: ${model.label}`}
+                          onClick={(event) => {
+                            if (native) {
+                              event.preventDefault();
+                              void invoke('open_external_url', {
+                                url: `https://huggingface.co/${model.source}`,
+                              }).catch((error) => notify(describe(error), 'error'));
+                            }
+                          }}
+                        >
+                          <ExternalLink aria-hidden="true" />
+                        </a>
+                        {' · '}
+                        {t(state.installed ? 'audioModelSize' : 'audioDownloadSize', {
+                          size: model.size,
+                        })}
+                        {state.installed && ` · ${t('audioInstalled')}`}
+                      </span>
+                      <span className="setting-note" id={`${id}-license`}>
+                        {t('audioLicense', { license: 'CC BY-NC 4.0' })}
+                      </span>
+                    </div>
+                    <div className="omr-install-control">
+                      {state.waiting && (
+                        <span className="setting-note" role="status">
+                          {t('audioWaiting')}
+                        </span>
+                      )}
+                      {state.downloading && !state.waiting && (
+                        <span
+                          className="setting-note"
+                          role="progressbar"
+                          aria-label={t('audioDownloading', { percent: state.progress })}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={state.progress}
+                        >
+                          {state.progress}%
+                        </span>
+                      )}
+                      <button
+                        className="switch"
+                        type="button"
+                        role="switch"
+                        aria-labelledby={id}
+                        aria-describedby={`${id}-description ${id}-license`}
+                        aria-checked={state.enabled}
+                        disabled={!native || busy || !status.supported}
+                        onClick={() => void setModel(model.id, !state.enabled)}
+                      >
+                        <span />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </div>
-            )}
+                );
+              })}
           </div>
         </section>
       </div>
