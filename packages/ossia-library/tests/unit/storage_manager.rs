@@ -54,9 +54,9 @@ fn audio_cache_counts_and_evicts_old_results_preserving_originals_and_confirmati
     let root = fixture.library.home().join("imports/audio/muscriptor");
     fs::create_dir_all(&root).unwrap();
     let name = |c: char| format!("{}-{}-1", c.to_string().repeat(64), "a".repeat(40));
-    let old = root.join(name('1'));
+    let old = root.join(format!("{}-{}", name('1'), "b".repeat(64)));
     let recent = root.join(name('2'));
-    let pending = root.join(name('3'));
+    let pending = root.join(format!("{}-{}", name('3'), "c".repeat(64)));
     for path in [&old, &recent, &pending] {
         fs::create_dir(path).unwrap();
         fs::write(path.join("output.mid"), vec![0; 4096]).unwrap();

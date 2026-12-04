@@ -18,6 +18,44 @@ mod tests;
 use work::{output_destination, ConvertWork, ImportWork, OutputDestination};
 pub(super) use work::{Pending, Work};
 
+fn validate_audio_options(
+    options: Option<&mut ossia_types::AudioOptions>,
+    format: InputFormat,
+    service: Option<&str>,
+) -> Result<()> {
+    let Some(options) = options else {
+        return Ok(());
+    };
+    if !format.is_audio() {
+        return Err(invalid("audioOptions requires an audio input"));
+    }
+    if let Some(instruments) = &mut options.instruments {
+        if instruments.is_empty() {
+            return Err(invalid("instruments must not be empty"));
+        }
+        for name in instruments.iter() {
+            if !ossia_types::MUSCRIPTOR_INSTRUMENT_GROUPS
+                .iter()
+                .any(|(valid, _)| valid == name)
+            {
+                return Err(invalid(format!("unknown instrument category '{name}'")));
+            }
+        }
+        instruments.sort_unstable();
+        instruments.dedup();
+        if service
+            .and_then(super::model_services::muscriptor_variant)
+            .is_none()
+        {
+            return Err(invalid(format!(
+                "Audio transcription service '{}' does not support audioOptions.instruments",
+                service.unwrap_or("unknown")
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn job_timeout(work: &Work) -> Duration {
     match work {
         Work::Import(ImportWork { format, .. }) if format.is_omr() || format.is_audio() => {
@@ -106,12 +144,14 @@ impl Runtime {
         let mut context = RunContext::new(timeout);
         if let Work::Import(args) = &work {
             context.model_service.clone_from(&args.model_service);
+            context.audio_options.clone_from(&args.audio_options);
             context
                 .model_service_config
                 .clone_from(&args.model_service_config);
         }
         if let Work::Convert(args) = &work {
             context.model_service.clone_from(&args.model_service);
+            context.audio_options.clone_from(&args.args.audio_options);
             context
                 .model_service_config
                 .clone_from(&args.model_service_config);
@@ -185,7 +225,7 @@ impl Runtime {
     }
 
     /// Queue a conversion without publishing a document.
-    pub fn convert(&self, args: ConvertArgs, bytes: Vec<u8>) -> Result<Job> {
+    pub fn convert(&self, mut args: ConvertArgs, bytes: Vec<u8>) -> Result<Job> {
         self.available()?;
         let wait_ms = validate_wait_ms(args.wait_ms)?;
         let format = args
@@ -212,6 +252,11 @@ impl Runtime {
             }
             None
         };
+        validate_audio_options(
+            args.audio_options.as_mut(),
+            format,
+            model_service.as_deref(),
+        )?;
         let model_service_config = match model_service.as_deref() {
             Some(service) => model_services::fingerprint(self.library.home(), service)?,
             None => None,
@@ -231,7 +276,7 @@ impl Runtime {
         self.wait_for_job(job.job_id, Some(wait_ms))
     }
 
-    pub fn import(&self, args: ImportArgs, bytes: Vec<u8>) -> Result<Job> {
+    pub fn import(&self, mut args: ImportArgs, bytes: Vec<u8>) -> Result<Job> {
         self.available()?;
         if args.expect.is_some() && args.reference.is_some() {
             return Err(invalid("expect and reference cannot be used together"));
@@ -248,9 +293,22 @@ impl Runtime {
             .ok_or_else(|| {
                 invalid("import format is required when it cannot be inferred from the path")
             })?;
+        if let Some(instruments) = args
+            .audio_options
+            .as_mut()
+            .and_then(|o| o.instruments.as_mut())
+        {
+            instruments.sort_unstable();
+            instruments.dedup();
+        }
         let model_service = if format.is_audio() {
             let confirmed = args.confirmation.as_ref().and_then(|token| {
-                super::audio::confirmed_variant(self.library.home(), &bytes, token)
+                super::audio::confirmed_variant(
+                    self.library.home(),
+                    &bytes,
+                    token,
+                    args.audio_options.as_ref(),
+                )
             });
             if let Some(variant) = confirmed {
                 let service = model_services::muscriptor_service(variant).0;
@@ -286,6 +344,11 @@ impl Runtime {
             }
             None
         };
+        validate_audio_options(
+            args.audio_options.as_mut(),
+            format,
+            model_service.as_deref(),
+        )?;
         let model_service_config = match model_service.as_deref() {
             Some(service) => model_services::fingerprint(self.library.home(), service)?,
             None => None,
@@ -308,6 +371,7 @@ impl Runtime {
         let job = self.enqueue(
             job,
             Work::Import(ImportWork {
+                audio_options: args.audio_options,
                 model_service,
                 model_service_config,
                 title,

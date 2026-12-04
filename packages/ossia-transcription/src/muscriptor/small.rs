@@ -1,16 +1,24 @@
 //! Inference for the unifolia small FP32 ONNX export.
-use super::{audio, midi, tokenizer};
+use super::{
+    audio,
+    instrument::{select_token, InstrumentCondition},
+    midi, tokenizer,
+};
 use anyhow::{anyhow, Result};
 use ort::{session::Session, value::Tensor};
 use std::{ffi::OsString, path::PathBuf};
 
 pub(super) fn run(args: &[OsString]) -> Result<()> {
-    if args.len() != 3 {
+    if !(3..=4).contains(&args.len()) {
         return Err(anyhow!(
             "usage: small-fp32 MODEL_DIRECTORY INPUT.wav OUTPUT.mid"
         ));
     }
     let model = PathBuf::from(&args[0]);
+    let condition = InstrumentCondition::parse(args.get(3))?;
+    let instrument_ids = condition
+        .as_ref()
+        .map_or_else(|| vec![1], |c| c.groups.iter().map(|id| id + 2).collect());
     let samples = audio::read_wav(&PathBuf::from(&args[1]))?;
     let env = ort::init()
         .with_execution_providers([ort::ep::CPU::default().build()])
@@ -36,12 +44,12 @@ pub(super) fn run(args: &[OsString]) -> Result<()> {
         input[..part.len()].copy_from_slice(part);
         let outputs = conditioner.run(ort::inputs![
             "audio" => Tensor::from_array(([1usize, 80000], input))?,
-            "instrument" => Tensor::from_array(([1usize, 1], vec![1i64]))?,
+            "instrument" => Tensor::from_array(([1usize, instrument_ids.len()], instrument_ids.clone()))?,
             "dataset" => Tensor::from_array(([1usize, 1], vec![1i64]))?
         ])?;
         let (shape, prefix) = outputs["prefix"].try_extract_tensor::<f32>()?;
         let prefix_len = shape[1] as usize;
-        let condition = prefix.to_vec();
+        let embeddings = prefix.to_vec();
         drop(outputs);
         tokens.start_chunk(
             chunk as f64 * 5.0,
@@ -61,7 +69,7 @@ pub(super) fn run(args: &[OsString]) -> Result<()> {
         for step in 0..2000 {
             let plen = if step == 0 { prefix_len } else { 0 };
             let prefix = if step == 0 {
-                condition.clone()
+                embeddings.clone()
             } else {
                 Vec::new()
             };
@@ -72,14 +80,10 @@ pub(super) fn run(args: &[OsString]) -> Result<()> {
                 "past_v" => Tensor::from_array(([14usize, 1, past_len, 12, 64], past_v))?
             ])?;
             let (_, logits) = outputs["logits"].try_extract_tensor::<f32>()?;
-            token = prelude.get(step).copied().unwrap_or_else(|| {
-                logits
-                    .iter()
-                    .enumerate()
-                    .max_by(|a, b| a.1.total_cmp(b.1))
-                    .unwrap()
-                    .0 as i64
-            });
+            token = prelude
+                .get(step)
+                .copied()
+                .unwrap_or_else(|| select_token(logits, condition.as_ref()));
             let (shape, keys) = outputs["present_k"].try_extract_tensor::<f32>()?;
             past_len = shape[2] as usize;
             past_k = keys.to_vec();

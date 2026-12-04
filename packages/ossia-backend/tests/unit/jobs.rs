@@ -1,8 +1,46 @@
 use super::*;
 
 #[test]
+fn instrument_options_are_canonical_and_model_specific() {
+    let mut options = ossia_types::AudioOptions {
+        instruments: Some(vec![
+            "violin".into(),
+            "acoustic_piano".into(),
+            "violin".into(),
+        ]),
+    };
+    validate_audio_options(
+        Some(&mut options),
+        InputFormat::Wav,
+        Some("muscriptor-small-fp32"),
+    )
+    .unwrap();
+    assert_eq!(
+        options.instruments.as_deref().unwrap(),
+        ["acoustic_piano", "violin"]
+    );
+    assert!(validate_audio_options(
+        Some(&mut options),
+        InputFormat::Wav,
+        Some("muscriptor-medium-int4")
+    )
+    .is_ok());
+    assert!(validate_audio_options(Some(&mut options), InputFormat::Ly, None).is_err());
+    options.instruments = Some(vec!["piano".into()]);
+    assert!(validate_audio_options(
+        Some(&mut options),
+        InputFormat::Wav,
+        Some("muscriptor-small-fp32")
+    )
+    .unwrap_err()
+    .message
+    .contains("unknown instrument"));
+}
+
+#[test]
 fn long_score_import_has_more_time_than_an_ordinary_check() {
     let work = Work::Import(ImportWork {
+        audio_options: None,
         model_service: None,
         model_service_config: None,
         title: "Long score".into(),
@@ -76,6 +114,7 @@ fn confirmed_audio_can_be_queued_after_switching_to_an_uninstalled_model() {
         "http://localhost:3211".into(),
     );
     let args = ossia_types::ImportArgs {
+        audio_options: None,
         model_service: None,
         title: None,
         format: Some(InputFormat::Wav),

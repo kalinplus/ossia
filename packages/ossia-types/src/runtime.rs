@@ -185,6 +185,14 @@ pub struct RuntimeEvent {
     pub payload: serde_json::Value,
 }
 
+/// Optional inputs for audio transcription, subject to the selected service's capabilities.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AudioOptions {
+    /// Complete set of instrument categories present in the audio.
+    pub instruments: Option<Vec<String>>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportArgs {
@@ -192,6 +200,10 @@ pub struct ImportArgs {
     #[serde(default)]
     #[ts(optional)]
     pub model_service: Option<String>,
+    /// Optional audio transcription parameters supported by the selected service.
+    #[serde(default)]
+    #[ts(optional)]
+    pub audio_options: Option<AudioOptions>,
     pub title: Option<String>,
     pub format: Option<InputFormat>,
     pub path: String,
@@ -210,6 +222,10 @@ pub struct ConvertArgs {
     #[serde(default)]
     #[ts(optional)]
     pub model_service: Option<String>,
+    /// Optional audio transcription parameters supported by the selected service.
+    #[serde(default)]
+    #[ts(optional)]
+    pub audio_options: Option<AudioOptions>,
     /// Absolute input file path; maximum size 128 MiB.
     pub path: String,
     /// Inferred from the file extension when omitted.

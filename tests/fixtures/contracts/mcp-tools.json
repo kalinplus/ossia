@@ -365,6 +365,23 @@
     "description": "Inspect or migrate a local score file without importing it. Returns a job; set includeSource to read the candidate. See the import guide.",
     "inputSchema": {
       "$defs": {
+        "AudioOptions": {
+          "additionalProperties": false,
+          "description": "Optional inputs for audio transcription, subject to the selected service's capabilities.",
+          "properties": {
+            "instruments": {
+              "description": "Complete set of instrument categories present in the audio.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "InputFormat": {
           "enum": [
             "ly",
@@ -384,6 +401,18 @@
       "additionalProperties": false,
       "description": "Inspect one local input through the native converter without publishing it.",
       "properties": {
+        "audioOptions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioOptions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional audio transcription parameters supported by the selected service."
+        },
         "format": {
           "anyOf": [
             {
@@ -450,6 +479,23 @@
     "description": "Import a local score file as a background job. Optional expect or reference verifies musical content before publication. See the import guide for formats and confirmation.",
     "inputSchema": {
       "$defs": {
+        "AudioOptions": {
+          "additionalProperties": false,
+          "description": "Optional inputs for audio transcription, subject to the selected service's capabilities.",
+          "properties": {
+            "instruments": {
+              "description": "Complete set of instrument categories present in the audio.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "ComparisonMode": {
           "description": "Which performed-note fields participate in reference equality.",
           "oneOf": [
@@ -652,6 +698,18 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "audioOptions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioOptions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional audio transcription parameters supported by the selected service."
+        },
         "author": {
           "type": [
             "string",

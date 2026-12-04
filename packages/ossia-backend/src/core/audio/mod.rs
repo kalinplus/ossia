@@ -18,8 +18,9 @@ pub(super) fn confirmed_variant(
     home: &Path,
     input: &[u8],
     confirmation: &ContentHash,
+    options: Option<&ossia_types::AudioOptions>,
 ) -> Option<ossia_types::MuscriptorVariant> {
-    muscriptor::confirmed_variant(home, input, confirmation)
+    muscriptor::confirmed_variant(home, input, confirmation, options)
 }
 
 pub(super) fn transcribe(
@@ -45,6 +46,10 @@ pub(super) fn transcribe(
                 model: AudioTranscriptionModel {
                     model: model.repository.into(),
                     variant: Some(variant.id().into()),
+                    instruments: context
+                        .audio_options
+                        .as_ref()
+                        .and_then(|o| o.instruments.clone()),
                     revision: model.revision.into(),
                     runtime: "ONNX Runtime 1.31 CPU".into(),
                     adapter_version: crate::muscriptor::ADAPTER_VERSION.into(),

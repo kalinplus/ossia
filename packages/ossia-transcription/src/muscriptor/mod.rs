@@ -1,4 +1,5 @@
 mod audio;
+mod instrument;
 mod medium_fp16;
 mod mel;
 mod midi;
@@ -43,18 +44,22 @@ fn spectrogram(samples: &[f32]) -> Vec<f32> {
 }
 /// Run the CPU transcription worker with model directory, input WAV and output MIDI paths.
 pub fn run(args: &[std::ffi::OsString]) -> Result<()> {
-    if args.len() == 4 && args[0] == "small-fp32" {
+    if (args.len() == 4 || args.len() == 5) && args[0] == "small-fp32" {
         return small::run(&args[1..]);
     }
-    if args.len() == 4 && args[0] == "medium-fp16" {
+    if (args.len() == 4 || args.len() == 5) && args[0] == "medium-fp16" {
         return medium_fp16::run(&args[1..]);
     }
     let started = Instant::now();
-    if args.len() != 3 {
+    if !(3..=4).contains(&args.len()) {
         return Err(anyhow!(
             "usage: audio worker muscriptor MODEL_DIRECTORY INPUT.wav OUTPUT.mid"
         ));
     }
+    let condition = instrument::InstrumentCondition::parse(args.get(3))?;
+    let instrument_ids = condition
+        .as_ref()
+        .map_or_else(|| vec![-1], |c| c.groups.clone());
     let model = PathBuf::from(&args[0]);
     let output_path = PathBuf::from(&args[2]);
     let samples = audio::read_wav(&PathBuf::from(&args[1]))?;
@@ -95,14 +100,15 @@ pub fn run(args: &[std::ffi::OsString]) -> Result<()> {
         let part = &samples[chunk * 80000..((chunk + 1) * 80000).min(samples.len())];
         s[..part.len()].copy_from_slice(part);
         let mel = Tensor::from_array(([1usize, 501, 512], spectrogram(&s)))?;
-        let instrument = Tensor::from_array(([1usize, 1], vec![0i64]))?;
+        let instrument =
+            Tensor::from_array(([1usize, instrument_ids.len()], instrument_ids.clone()))?;
         let dataset = Tensor::from_array(([1usize, 1], vec![-1i64]))?;
         let out = conditioner.run(
             ort::inputs!["log_mel"=>mel,"instrument_ids"=>instrument,"dataset_ids"=>dataset],
         )?;
-        let (shape, condition) = out["condition_embeddings"].try_extract_tensor::<f32>()?;
+        let (shape, prefix) = out["condition_embeddings"].try_extract_tensor::<f32>()?;
         let prefix_len = shape[1] as usize;
-        let cond = condition.to_vec();
+        let cond = prefix.to_vec();
         drop(out);
         let cache_len = 2504usize;
         let mut binding = decoder.create_binding()?;
@@ -160,14 +166,10 @@ pub fn run(args: &[std::ffi::OsString]) -> Result<()> {
             let (_, logits) = outputs["logits"].try_extract_tensor::<f32>()?;
             let width = 1395usize;
             let last = &logits[logits.len() - width..];
-            token = prelude.get(step).copied().unwrap_or_else(|| {
-                last[..tokenizer::VOCAB_SIZE]
-                    .iter()
-                    .enumerate()
-                    .max_by(|a, b| a.1.total_cmp(b.1))
-                    .unwrap()
-                    .0 as i64
-            });
+            token = prelude
+                .get(step)
+                .copied()
+                .unwrap_or_else(|| instrument::select_token(last, condition.as_ref()));
             generated += 1;
             if token == i64::from(tokenizer::EOS_ID) {
                 finished = true;

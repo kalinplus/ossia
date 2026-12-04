@@ -89,6 +89,13 @@ Audio transcription**; MCP and CLI cannot change settings.
 MuScriptor models appear as separate services. A queued task remains bound to its
 chosen model and fails if that model is disabled before it starts.
 
+Each audio capability lists its supported `audioOptions`. Pass only supported
+options to `ossia_convert` or `ossia_import`; unsupported options are errors.
+`instruments` is the complete set of instrument categories present in the
+recording, not the desired output instrument. Leave it unset when the set is
+unknown or incomplete. Choose options from information available from the user;
+do not guess to fill them. Reuse the same list for a confirmation retry.
+
 Use `ossia_convert` to inspect a candidate or `ossia_import` to create a score.
 For MuScriptor, input must be PCM or 32-bit float WAV, 8–192 kHz, up to eight
 channels and 30 minutes. Its result is a MIDI draft; a confirmation retry reuses

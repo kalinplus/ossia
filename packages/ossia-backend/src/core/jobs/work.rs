@@ -30,6 +30,7 @@ pub(crate) enum OutputDestination {
 }
 
 pub(crate) struct ImportWork {
+    pub(super) audio_options: Option<ossia_types::AudioOptions>,
     pub(super) model_service: Option<String>,
     pub(super) model_service_config: Option<ContentHash>,
     pub(super) title: String,

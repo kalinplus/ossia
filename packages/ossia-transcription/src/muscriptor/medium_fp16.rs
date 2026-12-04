@@ -11,11 +11,18 @@ use std::{ffi::OsString, path::PathBuf, time::Instant};
 
 pub(super) fn run(args: &[OsString]) -> Result<()> {
     let started = Instant::now();
-    if args.len() != 3 {
+    if !(3..=4).contains(&args.len()) {
         return Err(anyhow!(
             "usage: audio worker muscriptor MODEL_DIRECTORY INPUT.wav OUTPUT.mid"
         ));
     }
+    let condition = super::instrument::InstrumentCondition::parse(args.get(3))?;
+    let mut cond_rows = vec![1];
+    cond_rows.extend(
+        condition
+            .as_ref()
+            .map_or_else(|| vec![6], |c| c.groups.iter().map(|id| id + 7).collect()),
+    );
     let model = PathBuf::from(&args[0]);
     let output_path = PathBuf::from(&args[2]);
     let samples = audio::read_wav(&PathBuf::from(&args[1]))?;
@@ -56,11 +63,11 @@ pub(super) fn run(args: &[OsString]) -> Result<()> {
         let part = &samples[chunk * 80000..((chunk + 1) * 80000).min(samples.len())];
         s[..part.len()].copy_from_slice(part);
         let audio = Tensor::from_array(([1usize, 80000], s))?;
-        let rows = Tensor::from_array(([1usize, 2], vec![1i64, 6i64]))?;
+        let rows = Tensor::from_array(([1usize, cond_rows.len()], cond_rows.clone()))?;
         let out = conditioner.run(ort::inputs!["audio" => audio, "cond_rows" => rows])?;
-        let (shape, condition) = out["prefix"].try_extract_tensor::<f32>()?;
+        let (shape, prefix) = out["prefix"].try_extract_tensor::<f32>()?;
         let prefix_len = shape[1] as usize;
-        let cond = condition.to_vec();
+        let cond = prefix.to_vec();
         drop(out);
         let cache_len = 2504usize;
         let mut binding = decoder.create_binding()?;
@@ -113,14 +120,10 @@ pub(super) fn run(args: &[OsString]) -> Result<()> {
             let (_, logits) = outputs["logits"].try_extract_tensor::<f32>()?;
             let width = 1393usize;
             let last = &logits[logits.len() - width..];
-            token = prelude.get(step).copied().unwrap_or_else(|| {
-                last[..tokenizer::VOCAB_SIZE]
-                    .iter()
-                    .enumerate()
-                    .max_by(|a, b| a.1.total_cmp(b.1))
-                    .unwrap()
-                    .0 as i64
-            });
+            token = prelude
+                .get(step)
+                .copied()
+                .unwrap_or_else(|| super::instrument::select_token(last, condition.as_ref()));
             generated += 1;
             if token == i64::from(tokenizer::EOS_ID) {
                 finished = true;

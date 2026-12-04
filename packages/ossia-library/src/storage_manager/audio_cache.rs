@@ -24,7 +24,7 @@ pub(super) fn entries(home: &Path) -> Result<Vec<AudioEntry>> {
         }
         let name = entry.file_name().to_string_lossy().into_owned();
         let parts: Vec<_> = name.split('-').collect();
-        if parts.len() != 3
+        if !(parts.len() == 3 || parts.len() == 4)
             || parts[0].len() != 64
             || parts[1].len() != 40
             || !parts[0]
@@ -33,6 +33,8 @@ pub(super) fn entries(home: &Path) -> Result<Vec<AudioEntry>> {
                 .all(|b| b.is_ascii_hexdigit())
             || parts[2].is_empty()
             || !parts[2].bytes().all(|b| b.is_ascii_digit())
+            || (parts.len() == 4
+                && (parts[3].len() != 64 || !parts[3].bytes().all(|b| b.is_ascii_hexdigit())))
         {
             continue;
         }

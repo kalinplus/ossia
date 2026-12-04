@@ -21,6 +21,10 @@ struct ModelCapability {
     formats: Vec<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     languages: Option<Vec<&'static str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    audio_options: Option<Vec<&'static str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instruments: Option<Vec<&'static str>>,
 }
 
 pub(crate) fn executable(home: &Path) -> Option<PathBuf> {
@@ -50,6 +54,8 @@ pub(crate) fn list(home: &Path) -> Result<Vec<ModelService>> {
                 id: "score_transcription",
                 formats: vec!["pdf", "png", "jpeg", "tiff"],
                 languages: Some(languages(home, &preferences)),
+                audio_options: None,
+                instruments: None,
             }],
             ready: installed,
             status: if installed {
@@ -71,6 +77,13 @@ pub(crate) fn list(home: &Path) -> Result<Vec<ModelService>> {
                     id: "audio_transcription",
                     formats: vec!["wav"],
                     languages: None,
+                    audio_options: Some(vec!["instruments"]),
+                    instruments: Some(
+                        ossia_types::MUSCRIPTOR_INSTRUMENT_GROUPS
+                            .iter()
+                            .map(|(name, _)| *name)
+                            .collect(),
+                    ),
                 }],
                 ready: installed,
                 status: if installed {
@@ -95,6 +108,8 @@ pub(crate) fn list(home: &Path) -> Result<Vec<ModelService>> {
                 id: "score_transcription",
                 formats: vec!["pdf", "png", "jpeg", "tiff"],
                 languages: None,
+                audio_options: None,
+                instruments: None,
             }],
             ready: configured,
             status: if configured {

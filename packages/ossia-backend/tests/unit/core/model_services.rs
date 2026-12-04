@@ -14,9 +14,49 @@ fn service(
             id: capability,
             formats,
             languages: None,
+            audio_options: (capability == "audio_transcription").then(Vec::new),
+            instruments: None,
         }],
         ready,
         status: "test",
+    }
+}
+
+#[test]
+fn audio_capability_reports_supported_options() {
+    let audio = service("test", "audio_transcription", vec!["wav"], true);
+    let value = serde_json::to_value(audio).unwrap();
+    assert_eq!(
+        value["capabilities"][0]["audioOptions"],
+        serde_json::json!([])
+    );
+    let score = service("test", "score_transcription", vec!["pdf"], true);
+    let value = serde_json::to_value(score).unwrap();
+    assert!(value["capabilities"][0].get("audioOptions").is_none());
+}
+
+#[test]
+fn all_muscriptor_variants_report_instrument_names() {
+    let home = tempfile::tempdir().unwrap();
+    let preferences = UiPreferences {
+        muscriptor_enabled: true,
+        muscriptor_models: Some(crate::muscriptor::VARIANTS.to_vec()),
+        ..UiPreferences::default()
+    };
+    crate::preferences::save(home.path(), &preferences).unwrap();
+    let services = list(home.path()).unwrap();
+    assert_eq!(services.len(), 3);
+    for service in services {
+        let value = serde_json::to_value(service).unwrap();
+        assert_eq!(
+            value["capabilities"][0]["audioOptions"],
+            serde_json::json!(["instruments"])
+        );
+        assert!(value["capabilities"][0]["instruments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "acoustic_piano"));
     }
 }
 

@@ -1,6 +1,65 @@
 use super::*;
 use ossia_engine::UiPreferences;
 
+#[test]
+fn int4_unconditioned_cache_keeps_old_confirmations_available() {
+    let home = tempfile::tempdir().unwrap();
+    let input = b"audio";
+    let hash = ContentHash::of(input);
+    let token = ContentHash::of(b"confirmation");
+    let root = home.path().join("imports/audio/muscriptor");
+    let legacy = legacy_int4_cache(&root, &hash);
+    let current = cache_path(&root, &hash, MuscriptorVariant::MediumInt4, None);
+    assert_ne!(current, legacy);
+    fs::create_dir_all(&legacy).unwrap();
+    let midi = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/inputs/midi-valid.mid"
+    ));
+    fs::write(legacy.join("output.mid"), midi).unwrap();
+    fs::write(legacy.join("output.sha256"), ContentHash::of(midi).as_str()).unwrap();
+    fs::write(legacy.join(format!("confirmation-{token}")), b"").unwrap();
+    let prefs = UiPreferences {
+        muscriptor_enabled: true,
+        ..UiPreferences::default()
+    };
+    crate::preferences::save(home.path(), &prefs).unwrap();
+    let mut context = RunContext::new(Duration::from_secs(5));
+    context.model_service = Some("muscriptor-medium-int4".into());
+    context.model_service_config = Some(
+        super::super::super::model_services::muscriptor_fingerprint(MuscriptorVariant::MediumInt4),
+    );
+    assert_eq!(
+        confirmed_variant(home.path(), input, &token, None),
+        Some(MuscriptorVariant::MediumInt4)
+    );
+    let (result, path, _, _) = transcribe(home.path(), input, Some(&token), &context).unwrap();
+    assert_eq!(result, midi);
+    assert_eq!(path, legacy.join("output.mid"));
+}
+
+#[test]
+fn cache_and_confirmations_are_bound_to_instruments() {
+    let home = tempfile::tempdir().unwrap();
+    let input = b"input";
+    let hash = ContentHash::of(input);
+    let token = ContentHash::of(b"confirm");
+    let variant = MuscriptorVariant::SmallFp32;
+    let root = home.path().join("imports/audio/muscriptor");
+    let options = ossia_types::AudioOptions {
+        instruments: Some(vec!["violin".into()]),
+    };
+    let cache = cache_path(&root, &hash, variant, Some(&options));
+    assert_ne!(cache, cache_path(&root, &hash, variant, None));
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join(format!("confirmation-{token}")), b"").unwrap();
+    assert_eq!(
+        confirmed_variant(home.path(), input, &token, Some(&options)),
+        Some(variant)
+    );
+    assert_eq!(confirmed_variant(home.path(), input, &token, None), None);
+}
+
 #[cfg(windows)]
 #[test]
 fn worker_starts_without_visible_console() {

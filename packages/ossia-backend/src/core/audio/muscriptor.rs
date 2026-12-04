@@ -11,22 +11,57 @@ use std::{
 
 static WORKER: Mutex<()> = Mutex::new(());
 
+fn cache_path(
+    root: &Path,
+    hash: &ContentHash,
+    variant: MuscriptorVariant,
+    options: Option<&ossia_types::AudioOptions>,
+) -> PathBuf {
+    let model = crate::muscriptor::model(variant);
+    let base = format!(
+        "{hash}-{}-{}",
+        model.revision,
+        crate::muscriptor::ADAPTER_VERSION
+    );
+    match options.and_then(|o| o.instruments.as_ref()) {
+        Some(instruments) => root.join(format!(
+            "{base}-{}",
+            ContentHash::of(&serde_json::to_vec(instruments).expect("instrument names serialize"))
+        )),
+        None if variant == MuscriptorVariant::MediumInt4 => root.join(format!(
+            "{base}-{}",
+            ContentHash::of(b"muscriptor-medium-int4-unconditioned")
+        )),
+        None => root.join(base),
+    }
+}
+
+fn legacy_int4_cache(root: &Path, hash: &ContentHash) -> PathBuf {
+    let model = crate::muscriptor::model(MuscriptorVariant::MediumInt4);
+    root.join(format!(
+        "{hash}-{}-{}",
+        model.revision,
+        crate::muscriptor::ADAPTER_VERSION
+    ))
+}
+
 pub(super) fn confirmed_variant(
     home: &Path,
     input: &[u8],
     confirmation: &ContentHash,
+    options: Option<&ossia_types::AudioOptions>,
 ) -> Option<MuscriptorVariant> {
     let root = home.join("imports/audio/muscriptor");
     let hash = ContentHash::of(input);
     crate::muscriptor::VARIANTS.into_iter().find(|&variant| {
-        let model = crate::muscriptor::model(variant);
-        root.join(format!(
-            "{hash}-{}-{}",
-            model.revision,
-            crate::muscriptor::ADAPTER_VERSION
-        ))
-        .join(format!("confirmation-{confirmation}"))
-        .is_file()
+        cache_path(&root, &hash, variant, options)
+            .join(format!("confirmation-{confirmation}"))
+            .is_file()
+            || (variant == MuscriptorVariant::MediumInt4
+                && options.and_then(|o| o.instruments.as_ref()).is_none()
+                && legacy_int4_cache(&root, &hash)
+                    .join(format!("confirmation-{confirmation}"))
+                    .is_file())
     })
 }
 
@@ -55,12 +90,14 @@ pub(super) fn transcribe(
     let root = home.join("imports/audio/muscriptor");
     let hash = ContentHash::of(input);
     let variant = if let Some(confirmation) = confirmation {
-        confirmed_variant(home, input, confirmation).ok_or_else(|| {
-            AppError::new(
-                ErrorCode::Conflict,
-                "Audio confirmation result is unavailable; convert again",
-            )
-        })?
+        confirmed_variant(home, input, confirmation, context.audio_options.as_ref()).ok_or_else(
+            || {
+                AppError::new(
+                    ErrorCode::Conflict,
+                    "Audio confirmation result is unavailable; convert again",
+                )
+            },
+        )?
     } else {
         selected
     };
@@ -92,11 +129,21 @@ pub(super) fn transcribe(
     };
     fs::create_dir_all(&root).map_err(crate::storage)?;
     let source = root.join(format!("{hash}.wav"));
-    let cache = root.join(format!(
-        "{hash}-{}-{}",
-        model.revision,
-        crate::muscriptor::ADAPTER_VERSION
-    ));
+    let mut cache = cache_path(&root, &hash, variant, context.audio_options.as_ref());
+    if variant == MuscriptorVariant::MediumInt4
+        && context
+            .audio_options
+            .as_ref()
+            .and_then(|o| o.instruments.as_ref())
+            .is_none()
+        && confirmation.is_some_and(|token| {
+            legacy_int4_cache(&root, &hash)
+                .join(format!("confirmation-{token}"))
+                .is_file()
+        })
+    {
+        cache = legacy_int4_cache(&root, &hash);
+    }
     let retained = cache.join("output.mid");
     if !source.exists() {
         atomic_write(&source, input)?;
@@ -165,6 +212,13 @@ pub(super) fn transcribe(
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(crate::storage)?)
         .stderr(log);
+    if let Some(instruments) = context
+        .audio_options
+        .as_ref()
+        .and_then(|o| o.instruments.as_ref())
+    {
+        command.arg(serde_json::to_string(instruments).map_err(crate::storage)?);
+    }
     configure_worker(&mut command);
     let mut child = command.spawn().map_err(|error| {
         AppError::new(

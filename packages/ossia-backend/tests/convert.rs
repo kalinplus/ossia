@@ -45,6 +45,7 @@ async fn conversion_can_be_polled_and_cancelled_while_running_or_queued() {
     let f = Fixture::new(true).await;
     f.engine.hold.store(true, Ordering::Release);
     let args = ConvertArgs {
+        audio_options: None,
         model_service: None,
         path: "input.ly".into(),
         format: Some(InputFormat::Ly),
@@ -88,6 +89,7 @@ async fn conversion_errors_are_recorded_on_the_job() {
         .runtime
         .convert(
             ConvertArgs {
+                audio_options: None,
                 model_service: None,
                 path: "input.ly".into(),
                 format: None,
@@ -125,6 +127,7 @@ async fn queued_conversion_keeps_the_selected_service_configuration() {
     );
     f.engine.hold.store(true, Ordering::Release);
     let local = ConvertArgs {
+        audio_options: None,
         model_service: None,
         path: "input.ly".into(),
         format: None,
@@ -141,6 +144,7 @@ async fn queued_conversion_keeps_the_selected_service_configuration() {
         .runtime
         .convert(
             ConvertArgs {
+                audio_options: None,
                 model_service: Some("custom".into()),
                 path: "input.pdf".into(),
                 format: None,
@@ -184,6 +188,7 @@ fn unfinished_conversion_is_interrupted_on_restart() {
     let job = runtime
         .convert(
             ConvertArgs {
+                audio_options: None,
                 model_service: None,
                 path: "input.ly".into(),
                 format: None,
@@ -208,6 +213,7 @@ fn unfinished_conversion_is_interrupted_on_restart() {
 async fn migration_uses_the_engine_and_keeps_the_original_unpublished() {
     let f = Fixture::new(true).await;
     let args = ConvertArgs {
+        audio_options: None,
         model_service: None,
         path: "old.ly".into(),
         format: Some(InputFormat::Ly),
@@ -228,6 +234,7 @@ async fn migration_uses_the_engine_and_keeps_the_original_unpublished() {
     assert!(report.source.unwrap().contains("2.26.0"));
     assert_eq!(f.runtime.library.document_count().unwrap(), 1);
     let args = ConvertArgs {
+        audio_options: None,
         model_service: None,
         path: "input.mid".into(),
         format: Some(InputFormat::Midi),
@@ -246,6 +253,7 @@ async fn migration_uses_the_engine_and_keeps_the_original_unpublished() {
 async fn convert_render_preflight_keeps_the_candidate_source() {
     let f = Fixture::new(true).await;
     let args = ConvertArgs {
+        audio_options: None,
         model_service: None,
         path: "input.ly".into(),
         format: Some(InputFormat::Ly),
@@ -273,6 +281,7 @@ async fn convert_render_preflight_keeps_the_candidate_source() {
         f.runtime
             .convert(
                 ConvertArgs {
+                    audio_options: None,
                     model_service: None,
                     path: "input.ly".into(),
                     format: Some(InputFormat::Ly),
@@ -299,6 +308,7 @@ async fn convert_omits_source_unless_requested() {
         f.runtime
             .convert(
                 ConvertArgs {
+                    audio_options: None,
                     model_service: None,
                     path: "input.ly".into(),
                     format: Some(InputFormat::Ly),

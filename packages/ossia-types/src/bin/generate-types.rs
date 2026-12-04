@@ -189,6 +189,7 @@ fn main() {
         MeasurementCapability,
         LayoutOutcome,
         RuntimeEvent,
+        AudioOptions,
         ImportArgs,
         ConvertArgs,
         ContextArgs,
