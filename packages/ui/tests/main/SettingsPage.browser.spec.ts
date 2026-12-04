@@ -536,6 +536,34 @@ test('audio models can be enabled independently and download automatically', asy
     .toBe(true);
 });
 
+test('audio model description follows platform support', async ({ page }) => {
+  await mockManagement(page);
+  await page.goto('/main.html');
+  await page.getByRole('button', { name: '音频转谱', exact: true }).click();
+  const community = page.getByText(
+    '以下模型由社区提供，请在下载和使用前查看所选模型的许可及使用条件。',
+  );
+  await expect(community).toBeVisible();
+  await page.getByRole('button', { name: '常规', exact: true }).click();
+  await page.evaluate(() => {
+    type Bridge = { invoke: (command: string, args?: unknown) => Promise<unknown> };
+    const bridge = (window as unknown as { __TAURI_INTERNALS__: Bridge }).__TAURI_INTERNALS__;
+    const original = bridge.invoke;
+    bridge.invoke = async (command, args) => {
+      const result = await original(command, args);
+      return command === 'management_muscriptor_status'
+        ? { ...(result as object), supported: false }
+        : result;
+    };
+  });
+  await page.getByRole('button', { name: '音频转谱', exact: true }).click();
+  await expect(page.getByText('此平台尚未完成验证，暂不可安装。')).toBeVisible();
+  await expect(community).toHaveCount(0);
+  await expect(
+    page.getByText('MuScriptor 是开源多乐器音频转写模型', { exact: false }),
+  ).toBeVisible();
+});
+
 test('audio settings keep their state while refreshing after navigation', async ({ page }) => {
   await mockManagement(page);
   await page.goto('/main.html');
