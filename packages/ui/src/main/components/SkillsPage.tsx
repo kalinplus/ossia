@@ -23,6 +23,7 @@ type Category = SkillCategory;
 type Example = BuiltinSkillExample & { category: Category };
 const categoryKeys = {
   create: 'skillsCreate',
+  transcribe: 'skillsTranscribe',
   learn: 'skillsLearn',
   arrange: 'skillsArrange',
   convert: 'skillsConvert',
@@ -326,6 +327,12 @@ export function SkillsPage({
               }}
             >
               <h2>{t(categoryKeys[category])}</h2>
+              {category === 'create' && (
+                <p className="skills-model-notice">{t('skillsCreateNotice')}</p>
+              )}
+              {category === 'transcribe' && (
+                <p className="skills-model-notice">{t('skillsTranscribeNotice')}</p>
+              )}
               <ul className="skills-list">
                 {cases
                   .filter((item) => item.category === category)

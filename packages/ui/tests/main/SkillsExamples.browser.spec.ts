@@ -463,7 +463,7 @@ test('each built-in example opens its own result image', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSkills(page);
   const examples = page.locator('.skills-example-button');
-  await expect(examples).toHaveCount(16);
+  await expect(examples).toHaveCount(17);
   const sources = new Set<string>();
   for (const example of await examples.all()) {
     await example.click();

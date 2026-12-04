@@ -48,6 +48,19 @@ turns = [
 attachment = "bwv846.mid"
 
 [[groups]]
+category = "transcribe"
+
+[[groups.skills]]
+id = "transcribe-audio"
+title = { "zh-CN" = "音频转谱", "en-US" = "Transcribe audio" }
+description = { "zh-CN" = "将音频转写为乐谱草稿，并整理节奏和排版。", "en-US" = "Turn audio into a score draft and organize its rhythm and layout." }
+turns = [
+  { prompt = { "zh-CN" = "导入此音频", "en-US" = "Import this audio." }, reply = { "zh-CN" = "已使用本地 MuScriptor 生成包含 109 个音符的乐谱草稿。音高、节奏和声部尚未与原音频逐音核对。", "en-US" = "Local MuScriptor produced a score draft with 109 notes. Pitches, rhythm, and voices have not yet been checked note by note against the audio." }, scoreImage = "transcribe-audio/assets/first.webp", scoreTitle = "The Farewell" },
+  { prompt = { "zh-CN" = "修正速度并整理排版。", "en-US" = "Adjust the tempo and organize the layout." }, reply = { "zh-CN" = "已根据识别结果估算速度为 ♩=134，整理成单页钢琴谱。速度、节奏、拍号和声部仍需对照原音频试听校对。", "en-US" = "I estimated the tempo at ♩=134 from the transcription and arranged it as a one-page piano score. Tempo, rhythm, meter, and voices still need to be checked against the audio." }, scoreImage = "transcribe-audio/assets/result.webp", scoreTitle = "The Farewell" },
+]
+attachment = "The Farewell.wav"
+
+[[groups]]
 category = "learn"
 
 [[groups.skills]]

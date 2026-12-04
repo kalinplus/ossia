@@ -18,6 +18,11 @@ export const enUS = {
   skillsDescriptionLabel: 'Description',
   skillsConvert: 'Notation and parts',
   skillsCreate: 'Find and import',
+  skillsCreateNotice:
+    'Enable a model service in Score recognition to speed up importing score images and PDFs.',
+  skillsTranscribe: 'Transcribe',
+  skillsTranscribeNotice:
+    'Enable a model service in Audio transcription to use this feature effectively.',
   skillsViewImage: 'View full image',
   skillsPreviousPage: 'Previous page',
   skillsNextPage: 'Next page',

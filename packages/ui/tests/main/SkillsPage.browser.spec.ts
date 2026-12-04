@@ -13,9 +13,22 @@ test('renders group and skill order from the index', async ({ page }) => {
     '转谱与分谱',
     '改编',
     '学习',
+    '扒谱',
     '找谱与导入',
   ]);
   await expect(page.locator('.skills-example-button').first()).toContainText('export-svg');
+});
+
+test('shows the audio model requirement and opens the transcription example', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openSkills(page);
+  const group = page
+    .locator('.skills-group')
+    .filter({ has: page.getByRole('heading', { name: '扒谱' }) });
+  await expect(group).toContainText('在「音频转谱」中开启任意模型服务，才能有效使用此功能。');
+  await group.getByRole('button', { name: '音频转谱 技能描述' }).click();
+  const demo = page.getByRole('dialog', { name: /音频转谱案例演示/ });
+  await expect(demo).toContainText('The Farewell.wav');
 });
 
 test('opens the demonstration directly and returns focus to the skill', async ({ page }) => {

@@ -14,6 +14,7 @@ export async function openSkills(page: import('@playwright/test').Page, reorder 
       'create-score': { 'zh-CN': '查找公开乐谱', 'en-US': 'Find publicly available scores' },
       'import-musicxml': { 'zh-CN': '导入 MusicXML 文件', 'en-US': 'Import a MusicXML file' },
       'import-midi': { 'zh-CN': '导入 MIDI 文件', 'en-US': 'Import a MIDI file' },
+      'transcribe-audio': { 'zh-CN': '音频转谱', 'en-US': 'Transcribe audio' },
     };
     const existingScores: Record<string, string> = {
       'read-passage': 'read-passage',
@@ -32,12 +33,14 @@ export async function openSkills(page: import('@playwright/test').Page, reorder 
       'import-pdf': 'input.pdf',
       'import-musicxml': '校园晨曲-带歌词.musicxml',
       'import-midi': '黄昏练习-合奏.mid',
+      'transcribe-audio': 'The Farewell.wav',
     };
     const groups = [
       {
         category: 'create',
         skills: ['create-score', 'import-image', 'import-pdf', 'import-musicxml', 'import-midi'],
       },
+      { category: 'transcribe', skills: ['transcribe-audio'] },
       { category: 'learn', skills: ['read-passage', 'analyze-key-transpose', 'analyze-harmony'] },
       { category: 'arrange', skills: ['arrange-four-hands', 'arrange-guitar'] },
       { category: 'convert', skills: ['arrange-jianpu'] },

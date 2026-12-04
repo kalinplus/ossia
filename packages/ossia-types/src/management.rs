@@ -8,6 +8,7 @@ use crate::*;
 #[serde(rename_all = "lowercase")]
 pub enum SkillCategory {
     Create,
+    Transcribe,
     Learn,
     Arrange,
     Convert,
