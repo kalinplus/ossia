@@ -210,10 +210,10 @@ export function AudioSettingsPage({
                 )}
               </div>
             </div>
-            {status &&
+            {status?.enabled &&
               models.map((model) => {
                 const state = status.models.find((entry) => entry.model === model.id);
-                if (!state || (!status.enabled && !state.installed)) return null;
+                if (!state) return null;
                 const id = `muscriptor-${model.id}`;
                 return (
                   <div className="settings-row" key={model.id}>

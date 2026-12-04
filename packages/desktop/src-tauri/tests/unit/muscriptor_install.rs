@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn cancel_downloading_stops_active_and_waiting_models_only() {
+    let manager = Manager::default();
+    let (cancel, receiver) = tokio::sync::watch::channel(false);
+    let task = manager.task(MuscriptorVariant::SmallFp32);
+    *task.lock().unwrap() = State {
+        downloading: true,
+        waiting: true,
+        cancel: Some(cancel),
+        ..Default::default()
+    };
+    assert_eq!(
+        manager.cancel_downloading(),
+        vec![MuscriptorVariant::SmallFp32]
+    );
+    assert!(*receiver.borrow());
+    assert!(!task.lock().unwrap().downloading);
+    assert!(manager.cancel_downloading().is_empty());
+}
+
+#[test]
 fn failed_download_disables_only_its_model_and_ignores_stale_failures() {
     let home = tempfile::tempdir().unwrap();
     let preferences = ossia_types::UiPreferences {

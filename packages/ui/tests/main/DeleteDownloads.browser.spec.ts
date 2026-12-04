@@ -53,6 +53,13 @@ test('downloaded dependencies require confirmation and can be removed individual
     };
   });
   await page.getByRole('button', { name: '乐谱识别', exact: true }).click();
+  const audiveris = page.getByRole('switch', { name: '启用 Audiveris 本地服务' });
+  await expect(page.getByRole('switch', { name: '英文识别' })).toHaveCount(0);
+  await audiveris.click();
+  await expect(page.getByRole('button', { name: '删除 英文识别', exact: true })).toBeVisible();
+  await audiveris.click();
+  await expect(page.getByRole('switch', { name: '英文识别' })).toHaveCount(0);
+  await audiveris.click();
   await expect(page.getByRole('button', { name: '删除 英文识别', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '删除 英文识别', exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath('confirm-delete.png') });
@@ -64,9 +71,9 @@ test('downloaded dependencies require confirmation and can be removed individual
   await page.getByRole('heading', { name: '乐谱识别', exact: true }).click();
   await expect(page.getByRole('button', { name: '删除 英文识别', exact: true })).toBeVisible();
   for (const [label, key] of [
-    ['Audiveris', 'audiveris'],
     ['英文识别', 'eng'],
     ['简体中文识别', 'chi_sim'],
+    ['Audiveris', 'audiveris'],
   ] as const) {
     await page.getByRole('button', { name: `删除 ${label}`, exact: true }).click();
     expect(
@@ -80,6 +87,13 @@ test('downloaded dependencies require confirmation and can be removed individual
     await expect(page.getByRole('button', { name: `删除 ${label}`, exact: true })).toHaveCount(0);
   }
   await page.getByRole('button', { name: '音频转谱', exact: true }).click();
+  const muscriptor = page.getByRole('switch', { name: '启用 MuScriptor 本地服务' });
+  await expect(page.getByRole('switch', { name: 'Small FP32' })).toHaveCount(0);
+  await muscriptor.click();
+  await expect(page.getByRole('button', { name: '删除 Small FP32', exact: true })).toBeVisible();
+  await muscriptor.click();
+  await expect(page.getByRole('switch', { name: 'Small FP32' })).toHaveCount(0);
+  await muscriptor.click();
   await expect(page.getByRole('button', { name: '删除 Small FP32', exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('audio-downloads.png') });
   for (const [label, key] of [

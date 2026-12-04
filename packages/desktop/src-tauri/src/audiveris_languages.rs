@@ -128,6 +128,24 @@ impl AudiverisLanguageManager {
         self.start(home, language, true, true);
     }
 
+    pub fn cancel_downloading(&self) -> Vec<AudiverisLanguage> {
+        let mut tasks = self.tasks.lock().unwrap_or_else(|error| error.into_inner());
+        let mut cancelled = Vec::new();
+        for (&language, task) in tasks.iter_mut() {
+            if task.downloading {
+                if let Some(cancel) = task.cancel.take() {
+                    let _ = cancel.send(true);
+                }
+                task.generation += 1;
+                task.downloading = false;
+                task.progress = 0;
+                task.error = None;
+                cancelled.push(language);
+            }
+        }
+        cancelled
+    }
+
     pub fn delete(&self, home: &Path, language: AudiverisLanguage) -> Result<()> {
         let _guard = ossia_backend::preferences::lock(home)?;
         self.set_enabled(home.to_path_buf(), language, false);

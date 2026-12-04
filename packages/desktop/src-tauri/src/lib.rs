@@ -530,6 +530,12 @@ async fn management_muscriptor_set_enabled(
         .map_err(|_| storage("preferences lock is poisoned"))?;
     let mut preferences = ossia_backend::preferences::load(&config.home)?;
     preferences.muscriptor_enabled = enabled;
+    if !enabled {
+        let cancelled = state.muscriptor_install.cancel_downloading();
+        let mut models = preferences.muscriptor_models();
+        models.retain(|model| !cancelled.contains(model));
+        preferences.muscriptor_models = Some(models);
+    }
     ossia_backend::preferences::save(&config.home, &preferences)?;
     if enabled {
         for model in preferences.muscriptor_models() {
@@ -539,8 +545,6 @@ async fn management_muscriptor_set_enabled(
                     .reinstall(config.home.clone(), model);
             }
         }
-    } else {
-        state.muscriptor_install.cancel_all();
     }
     Ok(())
 }
@@ -642,6 +646,12 @@ async fn management_audiveris_set_enabled(
         .map_err(|_| storage("preferences lock is poisoned"))?;
     let mut preferences = ossia_backend::preferences::load(&config.home)?;
     preferences.audiveris_enabled = enabled;
+    if !enabled {
+        let cancelled = state.audiveris_languages.cancel_downloading();
+        preferences
+            .audiveris_languages
+            .retain(|language| !cancelled.contains(language));
+    }
     ossia_backend::preferences::save(&config.home, &preferences)?;
     state.audiveris_install.set_enabled(config.home, enabled);
     Ok(())

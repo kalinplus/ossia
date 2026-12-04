@@ -366,6 +366,11 @@ test('downloads and cancels OCR languages independently', async ({ page }, testI
   await expect(english).toHaveAttribute('aria-checked', 'false');
   await expect(chinese).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('下载中…40%')).toHaveCount(1);
+  await page.getByRole('switch', { name: '启用 Audiveris 本地服务' }).click();
+  await expect(chinese).toHaveCount(0);
+  await page.getByRole('switch', { name: '启用 Audiveris 本地服务' }).click();
+  await expect(chinese).not.toBeChecked();
+  await expect(page.getByText('下载中…40%')).toHaveCount(0);
 });
 
 test('score recognition settings save a masked key and survive ordinary preference saves', async ({
@@ -518,7 +523,7 @@ test('audio models can be enabled independently and download automatically', asy
   await enabled.click();
   await expect(small).toHaveCount(0);
   await enabled.click();
-  await expect(medium).toBeChecked();
+  await expect(medium).not.toBeChecked();
   await expect(small).not.toBeChecked();
   await page.setViewportSize({ width: 650, height: 720 });
   await expect

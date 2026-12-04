@@ -97,10 +97,24 @@ impl Manager {
         state.error = None;
     }
 
-    pub fn cancel_all(&self) {
+    pub fn cancel_downloading(&self) -> Vec<MuscriptorVariant> {
+        let mut cancelled = Vec::new();
         for model in ossia_backend::muscriptor::VARIANTS {
-            self.cancel(model);
+            let task = self.task(model);
+            let mut state = task.lock().unwrap_or_else(|e| e.into_inner());
+            if state.downloading {
+                if let Some(cancel) = state.cancel.take() {
+                    let _ = cancel.send(true);
+                }
+                state.generation += 1;
+                state.downloading = false;
+                state.waiting = false;
+                state.progress = 0;
+                state.error = None;
+                cancelled.push(model);
+            }
         }
+        cancelled
     }
 
     pub async fn delete(&self, home: &Path, model: MuscriptorVariant) -> Result<()> {

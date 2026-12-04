@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn cancel_downloading_stops_only_active_languages() {
+    let manager = AudiverisLanguageManager::default();
+    let (cancel, receiver) = tokio::sync::watch::channel(false);
+    manager.tasks.lock().unwrap().insert(
+        AudiverisLanguage::Eng,
+        Task {
+            downloading: true,
+            cancel: Some(cancel),
+            ..Default::default()
+        },
+    );
+    assert_eq!(manager.cancel_downloading(), vec![AudiverisLanguage::Eng]);
+    assert!(*receiver.borrow());
+    assert!(manager.cancel_downloading().is_empty());
+}
+
+#[test]
 fn status_tracks_enabled_and_existing_files_independently() {
     let home = tempfile::tempdir().unwrap();
     let manager = AudiverisLanguageManager::default();

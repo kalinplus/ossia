@@ -122,7 +122,7 @@ export function AudiverisLanguages({
   return (
     <>
       {languages.map((language) => {
-        if (!serviceEnabled && !language.installed) return null;
+        if (!serviceEnabled) return null;
         const label =
           language.language === 'eng' ? t('omrLanguageEnglish') : t('omrLanguageChinese');
         const note =

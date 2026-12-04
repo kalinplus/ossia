@@ -558,6 +558,7 @@ export async function mockManagement(
         if (command === 'management_muscriptor_set_enabled') {
           muscriptor.enabled = Boolean(args?.enabled);
           for (const model of muscriptor.models) {
+            if (!muscriptor.enabled && model.downloading) model.enabled = false;
             model.downloading = muscriptor.enabled && model.enabled && !model.installed;
             model.progress = model.downloading ? 40 : 0;
           }
@@ -596,6 +597,15 @@ export async function mockManagement(
           preferences.audiverisEnabled = Boolean(args?.enabled);
           audiveris.downloading = Boolean(args?.enabled);
           audiveris.progress = args?.enabled ? 25 : 0;
+          if (!args?.enabled) {
+            for (const language of audiverisLanguages) {
+              if (language.downloading) {
+                language.enabled = false;
+                language.downloading = false;
+                language.progress = 0;
+              }
+            }
+          }
           return null;
         }
         if (command === 'management_status') return status;
