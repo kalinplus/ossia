@@ -502,6 +502,14 @@ test('about rows keep controls beside their labels at common window widths', asy
         .evaluate((element) => element.scrollWidth <= element.clientWidth),
     ).toBe(true);
   }
+  const source = page.locator('.settings-row').filter({ hasText: '下载源' }).first();
+  await source.locator('.setting-note').evaluate((element) => {
+    element.textContent = '下载说明 '.repeat(80);
+  });
+  const label = await source.locator('.setting-label').boundingBox();
+  const control = await source.locator('.segmented').boundingBox();
+  expect(control!.y).toBeLessThan(label!.y + label!.height);
+  expect(control!.y + control!.height).toBeGreaterThan(label!.y);
 });
 
 test('cancels a download from About and enables changing its source', async ({ page }) => {
