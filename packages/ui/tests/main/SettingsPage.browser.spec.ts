@@ -536,14 +536,19 @@ test('audio models can be enabled independently and download automatically', asy
     .toBe(true);
 });
 
-test('audio model description follows platform support', async ({ page }) => {
+test('audio model description follows platform support and service state', async ({ page }) => {
   await mockManagement(page);
   await page.goto('/main.html');
   await page.getByRole('button', { name: '音频转谱', exact: true }).click();
   const community = page.getByText(
     '以下模型由社区提供，请在下载和使用前查看所选模型的许可及使用条件。',
   );
+  const enabled = page.getByRole('switch', { name: '启用 MuScriptor 本地服务' });
+  await expect(community).toHaveCount(0);
+  await enabled.click();
   await expect(community).toBeVisible();
+  await enabled.click();
+  await expect(community).toHaveCount(0);
   await page.getByRole('button', { name: '常规', exact: true }).click();
   await page.evaluate(() => {
     type Bridge = { invoke: (command: string, args?: unknown) => Promise<unknown> };

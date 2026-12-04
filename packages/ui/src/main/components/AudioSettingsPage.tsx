@@ -184,7 +184,7 @@ export function AudioSettingsPage({
                 </span>
                 <span className="setting-note" id="muscriptor-description">
                   {t('audioModelDescription')}
-                  {status?.supported && (
+                  {status?.supported && status.enabled && (
                     <>
                       <br />
                       {t('audioCommunityDescription')}
