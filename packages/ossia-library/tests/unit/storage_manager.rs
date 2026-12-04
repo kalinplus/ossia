@@ -49,6 +49,43 @@ fn core_warning_threshold_is_two_gibibytes() {
 }
 
 #[test]
+fn audio_cache_counts_and_evicts_old_results_preserving_originals_and_confirmations() {
+    let fixture = Fixture::new();
+    let root = fixture.library.home().join("imports/audio/muscriptor");
+    fs::create_dir_all(&root).unwrap();
+    let name = |c: char| format!("{}-{}-1", c.to_string().repeat(64), "a".repeat(40));
+    let old = root.join(name('1'));
+    let recent = root.join(name('2'));
+    let pending = root.join(name('3'));
+    for path in [&old, &recent, &pending] {
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("output.mid"), vec![0; 4096]).unwrap();
+        fs::write(path.join("output.sha256"), b"digest").unwrap();
+    }
+    fs::write(pending.join("confirmation-token"), b"").unwrap();
+    let original = root.join(format!("{}.wav", "1".repeat(64)));
+    fs::write(&original, vec![1; 100]).unwrap();
+    set_modified(
+        &old.join("output.mid"),
+        SystemTime::now() - Duration::from_secs(3600),
+    )
+    .unwrap();
+    let status = fixture
+        .library
+        .storage_status(StorageCacheLimit::Gib1)
+        .unwrap();
+    assert!(status.cache_bytes >= 3 * 4096);
+    assert_eq!(status.transient_bytes, 100);
+    let mut policy = large_policy();
+    policy.cache_limit_bytes = 14_000;
+    fixture.library.storage_cleanup_with_policy(policy).unwrap();
+    assert!(!old.exists());
+    assert!(recent.exists());
+    assert!(pending.exists());
+    assert!(original.exists());
+}
+
+#[test]
 fn retention_prunes_terminal_jobs_but_keeps_newest_and_active_receipts() {
     let fixture = Fixture::new();
     let now = db::now_millis();

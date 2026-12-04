@@ -1,6 +1,7 @@
 use crate::{db, *};
 use std::time::Duration;
 
+mod audio_cache;
 mod files;
 mod retention;
 
@@ -59,6 +60,8 @@ impl Library {
         let contents = directory_size(&self.store.path("contents")?)?;
         let artifacts = directory_size(&self.store.path("artifacts")?)?;
         let imports = directory_size(&self.store.path("imports")?)?;
+        let audio_cache = audio_cache::entries(self.home())?;
+        let audio_bytes = audio_cache.iter().map(|entry| entry.bytes).sum::<u64>();
         let run = directory_size(&self.store.path("run")?)?;
         let integrations = directory_size(&self.store.path("integrations")?)?;
         let documentation = directory_size(&self.store.path("docs")?)?;
@@ -69,7 +72,7 @@ impl Library {
             .saturating_add(contents)
             .saturating_add(preferences)
             .saturating_add(lock);
-        let transient = imports.saturating_add(run);
+        let transient = imports.saturating_sub(audio_bytes).saturating_add(run);
         let conn = self.db()?;
         let jobs = count(&conn, "jobs")?;
         let renders = count(&conn, "renders")?;
@@ -77,11 +80,12 @@ impl Library {
             home: path_text(self.home()),
             total_bytes: core
                 .saturating_add(artifacts)
+                .saturating_add(audio_bytes)
                 .saturating_add(transient)
                 .saturating_add(integrations)
                 .saturating_add(documentation),
             core_bytes: core,
-            cache_bytes: artifacts,
+            cache_bytes: artifacts.saturating_add(audio_bytes),
             cache_limit_bytes: limit.bytes(),
             database_bytes: database,
             documents_bytes: documents,
@@ -120,8 +124,18 @@ impl Library {
         self.vacuum_database()?;
         let after = directory_size(self.home())?;
         report.freed_bytes = before.saturating_sub(after);
-        report.over_limit =
-            directory_size(&self.store.path("artifacts")?)? > policy.cache_limit_bytes;
+        report.over_limit = self.cache_size()? > policy.cache_limit_bytes;
         Ok(report)
+    }
+
+    fn cache_size(&self) -> Result<u64> {
+        Ok(
+            directory_size(&self.store.path("artifacts")?)?.saturating_add(
+                audio_cache::entries(self.home())?
+                    .iter()
+                    .map(|entry| entry.bytes)
+                    .sum(),
+            ),
+        )
     }
 }

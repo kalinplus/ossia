@@ -1,6 +1,4 @@
-use super::files::{
-    delete_file, directory_size, file_size, read_dir_optional, remove_old_files, valid_cache_file,
-};
+use super::files::{delete_file, file_size, read_dir_optional, remove_old_files, valid_cache_file};
 use super::*;
 use crate::db;
 use std::{
@@ -178,7 +176,7 @@ impl Library {
         self.cleanup_orphan_cache(report)?;
         let mut previous = u64::MAX;
         loop {
-            let current = directory_size(&artifacts)?;
+            let current = self.cache_size()?;
             if current <= policy.cache_target() || current >= previous {
                 break;
             }
@@ -199,10 +197,28 @@ impl Library {
                 .filter(|row| !protected_rows.contains(&row.rowid))
                 .collect();
             candidates.sort_by_key(|row| (row.last_used_at, row.created_at, row.rowid));
+            let mut audio = super::audio_cache::entries(self.home())?;
+            audio.retain(|entry| !entry.protected);
+            audio.sort_by_key(|entry| entry.last_used_at);
+            if let Some(entry) = audio.first() {
+                if candidates
+                    .first()
+                    .is_none_or(|row| entry.last_used_at <= row.last_used_at)
+                {
+                    super::audio_cache::evict(entry, report)?;
+                    continue;
+                }
+            }
             let mut size = current;
             let mut selected = Vec::new();
             for row in candidates {
                 if size <= policy.cache_target() {
+                    break;
+                }
+                if audio
+                    .first()
+                    .is_some_and(|entry| row.last_used_at > entry.last_used_at)
+                {
                     break;
                 }
                 let mut freed = 0;
@@ -234,7 +250,7 @@ impl Library {
             report.removed_renders += selected.len() as u64;
             self.cleanup_orphan_cache(report)?;
         }
-        let current = directory_size(&artifacts)?;
+        let current = self.cache_size()?;
         if current > policy.cache_target() {
             self.evict_png_cache(policy, report)?;
         }
@@ -323,9 +339,8 @@ impl Library {
             })
             .collect();
         files.sort_by_key(|(_, modified)| *modified);
-        let artifacts = self.store.path("artifacts")?;
         for (path, _) in files {
-            if directory_size(&artifacts)? <= policy.cache_target() {
+            if self.cache_size()? <= policy.cache_target() {
                 break;
             }
             delete_file(&path, report)?;

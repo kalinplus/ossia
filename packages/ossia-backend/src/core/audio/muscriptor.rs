@@ -119,6 +119,11 @@ pub(super) fn transcribe(
                 "Retained audio MIDI was damaged; retry to transcribe again",
             ));
         }
+        fs::File::options()
+            .write(true)
+            .open(&retained)
+            .and_then(|file| file.set_modified(std::time::SystemTime::now()))
+            .map_err(crate::storage)?;
         return Ok((midi, retained, source, variant));
     }
     if cache.exists() {

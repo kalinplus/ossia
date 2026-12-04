@@ -26,6 +26,13 @@ fn confirmation_reuses_original_model_after_selection_changes() {
         "/../../tests/fixtures/inputs/midi-valid.mid"
     ));
     fs::write(cache.join("output.mid"), midi).unwrap();
+    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(cache.join("output.mid"))
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
     fs::write(cache.join("output.sha256"), ContentHash::of(midi).as_str()).unwrap();
     fs::write(cache.join(format!("confirmation-{token}")), b"").unwrap();
     let mut context = RunContext::new(Duration::from_secs(5));
@@ -34,6 +41,13 @@ fn confirmation_reuses_original_model_after_selection_changes() {
     );
     let (result, _, _, variant) = transcribe(home.path(), input, Some(&token), &context).unwrap();
     assert_eq!(result, midi);
+    assert!(
+        fs::metadata(cache.join("output.mid"))
+            .unwrap()
+            .modified()
+            .unwrap()
+            > old
+    );
     assert_eq!(variant, MuscriptorVariant::SmallFp32);
     let other_token = ContentHash::of(b"unknown candidate");
     assert_eq!(

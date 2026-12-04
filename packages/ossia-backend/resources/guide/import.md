@@ -96,7 +96,9 @@ channels and 30 minutes. Its result is a MIDI draft; a confirmation retry reuses
 that result, including its original model, even if the selected model changes.
 The report provides the retained input as `audioOriginal`, output as
 `audioSource`, its format as `audioSourceFormat`, and model details including the
-selected `audioModel.variant` as `audioModel`.
+selected `audioModel.variant` as `audioModel`. Audio results without a confirmation
+marker are cache entries and may be removed by storage cleanup; transcribe the
+audio again if the reported MIDI is no longer available.
 
 For MIDI output, call `ossia_midi_notes` with
 `{"path":"<audioSource>","offset":0,"limit":128}` and follow `nextOffset` to
